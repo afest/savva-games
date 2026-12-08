@@ -22,7 +22,14 @@ def tail_ok(path):
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
     starts = re.findall(r"silence_start: ([0-9.]+)", r.stderr)
     ends = re.findall(r"silence_end: ([0-9.]+)", r.stderr)
-    return bool(starts) and len(starts) > len(ends)   # последняя тишина не закрыта — длится до конца файла
+    if not starts:
+        return False
+    if len(starts) > len(ends):                        # последняя тишина не закрыта — длится до конца файла
+        return True
+    # ffmpeg 9 закрывает тишину и на конце файла: тогда её конец совпадает с концом записи
+    d = re.search(r"Duration: (\d+):(\d+):([0-9.]+)", r.stderr)
+    dur = int(d.group(1)) * 3600 + int(d.group(2)) * 60 + float(d.group(3)) if d else 0
+    return float(starts[-1]) < float(ends[-1]) and abs(float(ends[-1]) - dur) < 0.04
 
 
 def main():

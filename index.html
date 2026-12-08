@@ -48,7 +48,7 @@ button{font-family:inherit;cursor:pointer;touch-action:manipulation}
 
 .menu{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding-bottom:20px}
 .menu h1{margin:0;font-size:38px;font-weight:800}
-.cards{display:grid;grid-template-columns:repeat(3,290px);gap:22px}
+.cards{display:grid;grid-template-columns:repeat(4,214px);gap:18px}
 .card{height:208px;border-radius:32px;background:#fff;border:none;box-shadow:0 8px 0 rgba(0,0,0,.1);position:relative;padding:12px 10px;display:flex;flex-direction:column;align-items:center;justify-content:space-between}
 .card svg{width:100%;height:138px}
 .card b{font-size:26px;font-weight:800;color:#2b2633}
@@ -381,7 +381,9 @@ const ORDER=['dump','fire','exc','taxi','bus','amb'];
 const ICON={build:'🔧',paint:'🎨',show:'💡',puzzle:'🧩',count:'🔢',word:'🔤',quiz:'❓'};
 const flowOf=vid=>['build','paint','show','puzzle'].concat(VEH[vid].count?['count']:[],['word','quiz']);
 const COLORS=[['#E53935','Красный'],['#FB8C00','Оранжевый'],['#FDD835','Жёлтый'],['#43A047','Зелёный'],['#29B6F6','Голубой'],['#1E58C8','Синий'],['#8E44AD','Фиолетовый'],['#F06292','Розовый'],['#8D6E63','Коричневый'],['#3a3a44','Чёрный']];
-let paintState={}, curColor=COLORS[0][0];
+// раскраска помнится между запусками: город рисует машину в цветах ребёнка
+let paintState=JSON.parse(localStorage.getItem('savva-cars-paint')||'{}'), curColor=COLORS[0][0];
+const savePaint=()=>{ try{ localStorage.setItem('savva-cars-paint',JSON.stringify(paintState)); }catch(_){} };
 const doneSet=new Set(JSON.parse(localStorage.getItem('savva-cars-done')||'[]'));
 
 /* ---------- общее ---------- */
@@ -390,7 +392,8 @@ function setStep(s,vid){
   const menu=s==='menu';
   $('#homeBtn').classList.toggle('hidden',menu);
   $('#steps').classList.toggle('hidden',menu);
-  if(!menu){
+  if(s==='city') $('#steps').innerHTML='';   // в городе вместо шагов — счётчик монеток (js/city.js)
+  else if(!menu){
     const fl=flowOf(vid), idx=fl.indexOf(s);
     $('#steps').innerHTML=fl.map((k,i)=>`<span class="${i===idx?'on':i<idx?'done':''}">${ICON[k]}</span>`).join('');
   }
@@ -476,13 +479,14 @@ function showMenu(){
   runId++; setStep('menu');
   stage.innerHTML=`<div class="menu"><h1>Выбери машину!</h1><div class="cards">${ORDER.map(v=>`
     <button class="card" data-v="${v}">${doneSet.has(v)?'<span class="star">⭐</span>':''}
-      <svg viewBox="170 100 700 345"><g class="veh">${vehMarkup(v)}</g></svg><b>${VEH[v].name}</b></button>`).join('')}</div></div>`;
-  stage.querySelectorAll('.card').forEach(b=>b.addEventListener('click',()=>{SFX.pick(); startBuild(b.dataset.v);}));
+      <svg viewBox="170 100 700 345"><g class="veh">${vehMarkup(v)}</g></svg><b>${VEH[v].name}</b></button>`).join('')}
+    ${typeof CITY_MODES!=='undefined'&&CITY_MODES.taxi?`<button class="card citycard" data-city="taxi"><div class="citymini">${cityMiniSvg()}</div><b>Город</b></button>`:''}</div></div>`;
+  stage.querySelectorAll('.card').forEach(b=>b.addEventListener('click',()=>{SFX.pick(); b.dataset.city?CITY_MODES[b.dataset.city].start():startBuild(b.dataset.v);}));
 }
 
 /* ---------- 1. собери ---------- */
 function startBuild(vid){
-  const my=++runId; curVid=vid; setStep('build',vid); paintState[vid]={}; preloadVehicle(vid);
+  const my=++runId; curVid=vid; setStep('build',vid); paintState[vid]={}; savePaint(); preloadVehicle(vid);
   const V=VEH[vid], SNAP=95;
   stage.innerHTML=`<svg id="sv" viewBox="0 0 1000 660" preserveAspectRatio="xMidYMid meet">
     <rect class="ground-hint" x="180" y="428" width="700" height="8" rx="4"/>
@@ -540,7 +544,7 @@ function startPaint(vid){
     const key=t.getAttribute('data-paint');
     e.preventDefault();
     const pid=partEl.getAttribute('data-part');
-    t.setAttribute('fill',curColor); paintState[vid][pid+':'+key]=curColor;
+    t.setAttribute('fill',curColor); paintState[vid][pid+':'+key]=curColor; savePaint();
     SFX.paint(); const p=toSvg(svg,e); sparkle(p.x,p.y,curColor);
     // галочка появляется только после трёх закрашенных частей — раньше ребёнок жмёт её вместо раскраски
     if(++painted===3){ const ok=pal.querySelector('.ok'); ok.style.display=''; ok.classList.add('pulse'); setTimeout(()=>{ if(my===runId) say('Когда закончишь, нажми на зелёную галочку!'); },900); }
@@ -958,11 +962,14 @@ function finale(vid){
   const my=++runId; setStep('quiz',vid);
   doneSet.add(vid); localStorage.setItem('savva-cars-done',JSON.stringify([...doneSet]));
   const nv=ORDER[(ORDER.indexOf(vid)+1)%ORDER.length];
+  // есть режим в городе — рядом со стрелкой кнопка города, голос зовёт к ней (она прыгает, стрелка стоит)
+  const city=typeof CITY_MODES!=='undefined'&&CITY_MODES[vid];
   stage.innerHTML=`<div class="quiz final"><div class="bigstar">⭐</div><h2>Молодец! Ты всё знаешь про ${VEH[vid].acc}!</h2>
-    <div class="row"><button class="next pulse" aria-label="Следующая машина">➜</button></div></div>`;
+    <div class="row">${city?`<button class="next citybtn pulse" aria-label="Город">${cityMiniSvg()}</button>`:''}<button class="next${city?'':' pulse'}" id="nextCar" aria-label="Следующая машина">➜</button></div></div>`;
   SFX.win();
-  $('.final .next').addEventListener('click',()=>{SFX.pick(); startBuild(nv);});
-  say(['Молодец, Савва!',`Ты всё знаешь про ${VEH[vid].acc}!`,`Нажми на стрелку, соберём ${VEH[nv].acc}!`]);
+  $('#nextCar').addEventListener('click',()=>{SFX.pick(); startBuild(nv);});
+  if(city) $('.citybtn').addEventListener('click',()=>{SFX.pick(); city.start();});
+  say(['Молодец, Савва!',`Ты всё знаешь про ${VEH[vid].acc}!`,city?city.invite:`Нажми на стрелку, соберём ${VEH[nv].acc}!`]);
 }
 
 /* ---------- каталог фраз для озвучки ----------
@@ -992,6 +999,7 @@ function phraseCatalog(vid){
     for(let n=1;n<=6;n++){ add(cap(NUM[n])+'!',EX); add(NUM[n]+',',CH); add('или '+NUM[n]+'?',CUR); }
     const letters=new Set(ORDER.map(v=>VEH[v].word).join(''));
     letters.forEach(ch=>add(snd(ch),null,'@letter'));   // буквы записаны отдельно (tools/letters.py), не через voice.py
+    if(typeof taxiCityPhrases==='function') taxiCityPhrases(add);   // город: js/city-taxi.js
     return L;
   }
   const V=VEH[vid];
@@ -1023,7 +1031,10 @@ $('#startBtn').addEventListener('click',()=>{
 document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
 document.addEventListener('gesturestart',e=>e.preventDefault());
 // для проверки: ?go=taxi:count открывает нужный шаг сразу
-(function(){ const m=location.search.match(/go=(\w+):(\w+)/); if(!m) return; window.__go=()=>{ ({build:startBuild,paint:startPaint,show:startShow,puzzle:startPuzzle,count:startCount,word:startWord,quiz:startQuiz})[m[2]](m[1]); }; })();
+(function(){ const m=location.search.match(/go=(\w+):(\w+)/); if(!m) return; window.__go=()=>{ ({build:startBuild,paint:startPaint,show:startShow,puzzle:startPuzzle,count:startCount,word:startWord,quiz:startQuiz,city:()=>startCityTaxi()})[m[2]](m[1]); }; })();
 </script>
+<!-- город сверху: движок и режимы, каждый своим файлом -->
+<script src="js/city.js"></script>
+<script src="js/city-taxi.js"></script>
 </body>
 </html>

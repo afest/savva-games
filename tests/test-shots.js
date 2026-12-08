@@ -9,7 +9,8 @@ async function dragAll(page, sel) {
     const svg = document.querySelector("#sv");
     const m = svg.getScreenCTM();
     const toScr = (x, y) => { const p = svg.createSVGPoint(); p.x = x; p.y = y; const q = p.matrixTransform(m); return [q.x, q.y]; };
-    return [...document.querySelectorAll(sel)].map((g) => {
+    // сверху вниз: верхнюю деталь хватает и рука, нижнюю может закрыть соседняя (мигалка скорой под кузовом)
+    return [...document.querySelectorAll(sel)].reverse().map((g) => {
       const st = g.__st;
       return { from: toScr(st.home[0] + st.dx, st.home[1] + st.dy), to: toScr(st.home[0] + 20, st.home[1] + 15) };
     });
