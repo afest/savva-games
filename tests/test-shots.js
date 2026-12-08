@@ -1,5 +1,6 @@
 const { chromium } = require("D:/repos/_screenshot-tool/node_modules/playwright");
 const path = require("path");
+const LD = require("./letter-drive");
 const OUT = process.argv[2];
 const URL = /^https?:/.test(process.argv[3]) ? process.argv[3] : "file:///" + path.resolve(process.argv[3]).replace(/\\/g, "/");
 const ONLY = process.argv[4] ? process.argv[4].split(",") : ["dump", "fire", "exc", "taxi", "bus", "amb"];
@@ -23,6 +24,7 @@ async function dragAll(page, sel) {
     await page.waitForTimeout(220);
   }
 }
+const ORDER_SEED = (vid) => ["dump", "fire", "exc", "taxi", "bus", "amb"].indexOf(vid);
 const step = (page) => page.evaluate(() => { const s = document.querySelector("#steps span.on"); return s ? s.textContent : "menu"; });
 
 (async () => {
@@ -87,6 +89,21 @@ const step = (page) => page.evaluate(() => { const s = document.querySelector("#
     await dragAll(page, "#tray .dr");
     await page.waitForTimeout(300);
     await page.screenshot({ path: `${OUT}/${vid}-9-word-done.png` });
+    // ✏️ первая буква машины: цвет → по контуру → сам (кривой детской линией, tests/letter-noise.js)
+    await page.waitForFunction(() => { const s = document.querySelector("#steps span.on"); return s && s.textContent === "✏️"; }, null, { timeout: 20000 });
+    await page.waitForSelector("#palette .sw", { state: "visible" });
+    await page.waitForTimeout(300);
+    const ch = (await LD.lst(page)).ch;
+    await LD.clickColor(page, true);
+    await LD.waitPhase(page, "trace");
+    await page.waitForTimeout(1300);
+    await page.screenshot({ path: `${OUT}/${vid}-9a-letter-trace.png` });
+    await LD.drawKid(page, ch, 6, 100 + ORDER_SEED(vid), false);
+    await LD.waitPhase(page, "free", 25000);
+    await LD.drawKid(page, ch, 5, 200 + ORDER_SEED(vid), true);
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: `${OUT}/${vid}-9b-letter-free.png` });
+    console.log(vid, "буква", ch, (await LD.lst(page)).pass ? "засчитана" : "НЕ засчитана");
     const nq = await page.evaluate((vid) => VEH[vid].quiz.length, vid);
     for (let q = 0; q < nq; q++) {
       await page.waitForSelector(".opt", { timeout: 25000 });

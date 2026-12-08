@@ -378,8 +378,9 @@ const VEH={
     ]}
 };
 const ORDER=['dump','fire','exc','taxi','bus','amb'];
-const ICON={build:'🔧',paint:'🎨',show:'💡',puzzle:'🧩',count:'🔢',word:'🔤',quiz:'❓'};
-const flowOf=vid=>['build','paint','show','puzzle'].concat(VEH[vid].count?['count']:[],['word','quiz']);
+const ICON={build:'🔧',paint:'🎨',show:'💡',puzzle:'🧩',count:'🔢',word:'🔤',letter:'✏️',quiz:'❓'};
+// letter — «Нарисуй букву» (js/letters.js): первая буква названия машины
+const flowOf=vid=>['build','paint','show','puzzle'].concat(VEH[vid].count?['count']:[],['word','letter','quiz']);
 const COLORS=[['#E53935','Красный'],['#FB8C00','Оранжевый'],['#FDD835','Жёлтый'],['#43A047','Зелёный'],['#29B6F6','Голубой'],['#1E58C8','Синий'],['#8E44AD','Фиолетовый'],['#F06292','Розовый'],['#8D6E63','Коричневый'],['#3a3a44','Чёрный']];
 // раскраска помнится между запусками: город рисует машину в цветах ребёнка
 let paintState=JSON.parse(localStorage.getItem('savva-cars-paint')||'{}'), curColor=COLORS[0][0];
@@ -394,7 +395,7 @@ function setStep(s,vid){
   sayBtnOverride=null; $('#sayBtn').textContent='🔊'; $('#sayBtn').setAttribute('aria-label','Повторить');
   $('#homeBtn').classList.toggle('hidden',menu);
   $('#steps').classList.toggle('hidden',menu);
-  if(s==='city') $('#steps').innerHTML='';   // в городе вместо шагов — счётчик монеток (js/city.js)
+  if(s==='city'||s==='alpha') $('#steps').innerHTML='';   // в городе вместо шагов — счётчик монеток (js/city.js); в алфавите шагов нет
   else if(!menu){
     const fl=flowOf(vid), idx=fl.indexOf(s);
     $('#steps').innerHTML=fl.map((k,i)=>`<span class="${i===idx?'on':i<idx?'done':''}">${ICON[k]}</span>`).join('');
@@ -405,7 +406,7 @@ function goNext(vid,cur){
   const fl=flowOf(vid), i=fl.indexOf(cur);
   const n=fl[i+1];
   if(!n) return finale(vid);
-  ({build:startBuild,paint:startPaint,show:startShow,puzzle:startPuzzle,count:startCount,word:startWord,quiz:startQuiz})[n](vid);
+  ({build:startBuild,paint:startPaint,show:startShow,puzzle:startPuzzle,count:startCount,word:startWord,letter:startLetter,quiz:startQuiz})[n](vid);
 }
 function toSvg(svg,e){ const p=svg.createSVGPoint(); p.x=e.clientX; p.y=e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); }
 function vehMarkup(vid){
@@ -482,8 +483,9 @@ function showMenu(){
   stage.innerHTML=`<div class="menu"><h1>Выбери машину!</h1><div class="cards">${ORDER.map(v=>`
     <button class="card" data-v="${v}">${doneSet.has(v)?'<span class="star">⭐</span>':''}
       <svg viewBox="170 100 700 345"><g class="veh">${vehMarkup(v)}</g></svg><b>${VEH[v].name}</b></button>`).join('')}
-    ${typeof CITY_MODES!=='undefined'&&CITY_MODES.taxi?`<button class="card citycard" data-city="taxi"><div class="citymini">${cityMiniSvg()}</div><b>Город</b></button>`:''}</div></div>`;
-  stage.querySelectorAll('.card').forEach(b=>b.addEventListener('click',()=>{SFX.pick(); b.dataset.city?CITY_MODES[b.dataset.city].start():startBuild(b.dataset.v);}));
+    ${typeof CITY_MODES!=='undefined'&&CITY_MODES.taxi?`<button class="card citycard" data-city="taxi"><div class="citymini">${cityMiniSvg()}</div><b>Город</b></button>`:''}
+    ${typeof showAlphabet==='function'?`<button class="card abccard" data-abc="1"><div class="abcmini"><span>А</span><span>Б</span><span>В</span></div><b>Буквы</b></button>`:''}</div></div>`;
+  stage.querySelectorAll('.card').forEach(b=>b.addEventListener('click',()=>{SFX.pick(); b.dataset.abc?showAlphabet():b.dataset.city?CITY_MODES[b.dataset.city].start():startBuild(b.dataset.v);}));
 }
 
 /* ---------- 1. собери ---------- */
@@ -1002,6 +1004,7 @@ function phraseCatalog(vid){
     const letters=new Set(ORDER.map(v=>VEH[v].word).join(''));
     letters.forEach(ch=>add(snd(ch),null,'@letter'));   // буквы записаны отдельно (tools/letters.py), не через voice.py
     if(typeof taxiCityPhrases==='function') taxiCityPhrases(add);   // город: js/city-taxi.js
+    if(typeof letterPhrases==='function') letterPhrases(add);   // буквы: js/letters.js
     return L;
   }
   const V=VEH[vid];
@@ -1033,10 +1036,13 @@ $('#startBtn').addEventListener('click',()=>{
 document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
 document.addEventListener('gesturestart',e=>e.preventDefault());
 // для проверки: ?go=taxi:count открывает нужный шаг сразу
-(function(){ const m=location.search.match(/go=(\w+):(\w+)/); if(!m) return; window.__go=()=>{ ({build:startBuild,paint:startPaint,show:startShow,puzzle:startPuzzle,count:startCount,word:startWord,quiz:startQuiz,city:()=>startCityTaxi()})[m[2]](m[1]); }; })();
+(function(){ const m=location.search.match(/go=(\w+):(\w+)/); if(!m) return; window.__go=()=>{ ({build:startBuild,paint:startPaint,show:startShow,puzzle:startPuzzle,count:startCount,word:startWord,letter:v=>v==='abc'?showAlphabet():startLetter(v),quiz:startQuiz,city:()=>startCityTaxi()})[m[2]](m[1]); }; })();
 </script>
 <!-- город сверху: движок и режимы, каждый своим файлом -->
 <script src="js/city.js"></script>
 <script src="js/city-taxi.js"></script>
+<!-- буквы: прописи и этап «Нарисуй букву», режим «Весь алфавит» -->
+<script src="js/letters-strokes.js"></script>
+<script src="js/letters.js"></script>
 </body>
 </html>
