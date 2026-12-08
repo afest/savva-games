@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Машинки">
+<title>Машинки</title>
+<style>
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#FFF4DE;font-family:ui-rounded,"SF Pro Rounded",-apple-system,system-ui,"Segoe UI",sans-serif;color:#2b2633}
+body{position:fixed;inset:0;touch-action:none}
+button{font-family:inherit;cursor:pointer;touch-action:manipulation}
+#app{position:absolute;inset:0;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+#bar{height:84px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 18px}
+.round{width:64px;height:64px;border-radius:50%;border:none;background:#fff;box-shadow:0 5px 0 rgba(0,0,0,.12);font-size:32px;line-height:1;padding:0}
+.round:active{transform:translateY(4px);box-shadow:0 1px 0 rgba(0,0,0,.12)}
+.hidden{visibility:hidden}
+#steps{display:flex;gap:14px}
+#steps span{width:52px;height:52px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-size:26px;opacity:.35;transition:all .3s}
+#steps span.on{opacity:1;transform:scale(1.18);box-shadow:0 0 0 5px #FFB74D}
+#steps span.done{opacity:.85}
+#stage{flex:1;position:relative;min-height:0}
+#stage>svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#palette{flex:none;height:116px;display:none;align-items:center;justify-content:center;gap:12px;padding:0 16px 14px}
+#palette.on{display:flex}
+.sw{width:64px;height:64px;border-radius:50%;border:5px solid #fff;box-shadow:0 4px 0 rgba(0,0,0,.15);padding:0;transition:transform .15s}
+.sw.sel{transform:scale(1.22);border-color:#2b2633}
+.ok{margin-left:26px;width:88px;height:88px;border-radius:50%;background:#43A047;color:#fff;font-size:48px;font-weight:900;border:none;box-shadow:0 6px 0 #2e7d32;padding:0}
+.ok:active,.next:active,.card:active{transform:translateY(4px)}
+
+.veh path,.veh rect,.veh circle{stroke:#2b2633;stroke-width:5;stroke-linejoin:round}
+.veh .ln{fill:none;stroke:rgba(0,0,0,.25);stroke-width:5;stroke-linecap:round}
+.veh .nb,.veh .hit{stroke:none}
+.veh .hit{fill:#000;fill-opacity:0}
+.sil{opacity:.2}
+.sil *{fill:#2b2633 !important;stroke:#2b2633 !important}
+.sil .ln{stroke:none !important}
+.ground-hint{fill:rgba(43,38,51,.1)}
+.sc path,.sc rect,.sc circle{stroke:#2b2633;stroke-width:5;stroke-linejoin:round}
+.fl{transform-box:fill-box;transform-origin:50% 100%;animation:flick .45s ease-in-out infinite alternate}
+.f2{animation-duration:.3s}
+@keyframes flick{from{transform:scaleY(1) skewX(0deg)}to{transform:scaleY(1.14) skewX(5deg)}}
+.hint{animation:hop 1.1s ease-in-out infinite}
+@keyframes hop{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+
+.menu{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding-bottom:20px}
+.menu h1{margin:0;font-size:38px;font-weight:800}
+.cards{display:grid;grid-template-columns:repeat(3,290px);gap:22px}
+.card{height:208px;border-radius:32px;background:#fff;border:none;box-shadow:0 8px 0 rgba(0,0,0,.1);position:relative;padding:12px 10px;display:flex;flex-direction:column;align-items:center;justify-content:space-between}
+.card svg{width:100%;height:138px}
+.card b{font-size:26px;font-weight:800;color:#2b2633}
+.card .star{position:absolute;top:8px;right:14px;font-size:32px}
+.fact{position:absolute;left:50%;top:10px;transform:translateX(-50%);width:max-content;max-width:88%;background:rgba(255,255,255,.95);border-radius:26px;padding:14px 28px;font-size:28px;font-weight:700;text-align:center;box-shadow:0 6px 0 rgba(0,0,0,.08);opacity:0;transition:opacity .3s;pointer-events:none}
+.fact.on{opacity:1}
+.next{position:absolute;right:22px;bottom:22px;width:100px;height:100px;border-radius:50%;border:none;background:#FB8C00;color:#fff;font-size:56px;font-weight:900;box-shadow:0 7px 0 #c56a00;padding:0;line-height:1}
+.pulse{animation:pulseO 1s ease-in-out infinite}
+.ok.pulse{animation-name:pulseG}
+@keyframes pulseO{0%,100%{transform:scale(1);box-shadow:0 7px 0 #c56a00,0 0 0 0 rgba(251,140,0,.7)}50%{transform:scale(1.16) translateY(-10px);box-shadow:0 7px 0 #c56a00,0 0 0 26px rgba(251,140,0,0)}}
+@keyframes pulseG{0%,100%{transform:scale(1);box-shadow:0 6px 0 #2e7d32,0 0 0 0 rgba(67,160,71,.7)}50%{transform:scale(1.16) translateY(-10px);box-shadow:0 6px 0 #2e7d32,0 0 0 26px rgba(67,160,71,0)}}
+.pzb{fill:none;stroke:#2b2633}
+.pzgrid{fill:none;stroke:#2b2633;stroke-width:3;stroke-dasharray:10 10;opacity:.35}
+.slot{fill:#fff;stroke:#2b2633;stroke-width:4;stroke-dasharray:12 8}
+.slot-hl{fill:none;stroke:#FB8C00;stroke-width:9;animation:blinkHL .8s ease-in-out infinite alternate}
+@keyframes blinkHL{from{opacity:.25}to{opacity:1}}
+.tile rect{fill:#fff;stroke:#2b2633;stroke-width:5}
+.ltr{font-weight:900;font-size:84px}
+.ppl{font-size:58px;cursor:pointer}
+.quiz{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:30px;padding-bottom:30px}
+.quiz h2{margin:0;font-size:36px;font-weight:800;text-align:center;max-width:90%}
+.opts{display:flex;gap:28px}
+.opt{width:272px;height:272px;border-radius:36px;background:#fff;border:7px solid #fff;box-shadow:0 8px 0 rgba(0,0,0,.1);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:8px;transition:opacity .3s,border-color .2s,transform .2s}
+.opt .em{font-size:118px;line-height:1.15;font-weight:900}
+.opt .em.s{font-size:66px;letter-spacing:-4px}
+.opt svg{width:100%;height:170px}
+.opt span{font-size:22px;font-weight:700;color:#7a7385}
+.opt.no{opacity:.28}
+.opt.yes{border-color:#43A047;transform:scale(1.07)}
+.shake{animation:shake .4s}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-16px)}75%{transform:translateX(16px)}}
+.qdots{display:flex;gap:14px}
+.qdots i{width:20px;height:20px;border-radius:50%;background:#e5dccb}
+.qdots i.on{background:#FB8C00}
+.countq{position:absolute;left:0;right:0;bottom:16px;display:flex;flex-direction:column;align-items:center;gap:14px;opacity:0;transition:opacity .4s;pointer-events:none}
+.countq.on{opacity:1;pointer-events:auto}
+.countq h2{margin:0;font-size:32px;font-weight:800;background:rgba(255,255,255,.95);padding:8px 24px;border-radius:20px}
+.countq .opt{width:150px;height:150px}
+.final .bigstar{font-size:190px;line-height:1;animation:starIn .8s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes starIn{from{transform:scale(0) rotate(-180deg)}to{transform:scale(1) rotate(0)}}
+.final .row{display:flex;gap:30px;align-items:center}
+.final .next{position:static}
+#splash{position:fixed;inset:0;background:#FFF4DE;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;z-index:10}
+#splash button{width:180px;height:180px;border-radius:50%;border:none;background:#FB8C00;color:#fff;font-size:84px;box-shadow:0 10px 0 #c56a00;padding:0 0 0 14px}
+#splash div{font-size:44px;font-weight:800}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="bar">
+    <button id="homeBtn" class="round" aria-label="Домой">🏠</button>
+    <div id="steps"></div>
+    <button id="sayBtn" class="round" aria-label="Повторить">🔊</button>
+  </header>
+  <main id="stage"></main>
+  <footer id="palette"></footer>
+</div>
+<div id="splash"><button id="startBtn" aria-label="Играть">▶</button><div>Машинки</div></div>
+
+<script>
+'use strict';
+const NS='http://www.w3.org/2000/svg';
+const $=s=>document.querySelector(s);
+const stage=$('#stage');
+const rand=(a,b)=>a+Math.random()*(b-a);
+const randi=(a,b)=>Math.floor(rand(a,b+1));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>a.slice().sort(()=>Math.random()-.5);
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const NUM=['ноль','один','два','три','четыре','пять','шесть'];
+let runId=0;
+
+/* ---------- звук ---------- */
+let actx=null;
+function ac(){
+  if(!actx){const C=window.AudioContext||window.webkitAudioContext; if(C) actx=new C();}
+  if(actx&&actx.state==='suspended') actx.resume();
+  return actx;
+}
+function tone(f,d,type,vol,f2,delay){
+  const a=ac(); if(!a) return;
+  d=d||.15; vol=vol||.18; const t=a.currentTime+(delay||0);
+  const o=a.createOscillator(), g=a.createGain();
+  o.type=type||'sine'; o.frequency.setValueAtTime(f,t);
+  if(f2) o.frequency.exponentialRampToValueAtTime(f2,t+d);
+  g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+.02); g.gain.exponentialRampToValueAtTime(.0001,t+d);
+  o.connect(g); g.connect(a.destination); o.start(t); o.stop(t+d+.05);
+}
+function noise(d,vol,freq){
+  const a=ac(); if(!a) return;
+  const len=Math.floor(a.sampleRate*d), b=a.createBuffer(1,len,a.sampleRate), ch=b.getChannelData(0);
+  for(let i=0;i<len;i++) ch[i]=(Math.random()*2-1)*(1-i/len);
+  const s=a.createBufferSource(), f=a.createBiquadFilter(), g=a.createGain();
+  s.buffer=b; f.type='lowpass'; f.frequency.value=freq||900; g.gain.value=vol||.15;
+  s.connect(f); f.connect(g); g.connect(a.destination); s.start();
+}
+const SFX={
+  pick(){tone(520,.08,'sine',.12)},
+  snap(){tone(660,.1,'triangle',.22);tone(990,.18,'triangle',.22,null,.08)},
+  paint(){tone(380,.12,'sine',.22,760)},
+  color(){tone(880,.06,'sine',.1)},
+  win(){[523,659,784,1047].forEach((f,i)=>tone(f,.3,'triangle',.2,null,i*.13))},
+  miss(){tone(260,.22,'sine',.12,190)},
+  siren(sec){for(let i=0;i<sec*2;i++) tone(650,.5,'square',.045,950,i*.5)},
+  amb(sec){for(let i=0;i<sec*2;i++) tone(i%2?770:960,.45,'square',.045,null,i*.5)},
+  honk(){tone(415,.18,'square',.07);tone(523,.18,'square',.07);tone(415,.25,'square',.07,null,.26);tone(523,.25,'square',.07,null,.26)},
+  door(){noise(.6,.12,2500)},
+  rumble(d){tone(60,d,'sawtooth',.07,95)},
+  sand(d){noise(d,.14)}
+};
+
+/* ---------- голос ---------- */
+let ruVoice=null, lastSay=null;
+const hasTTS='speechSynthesis' in window;
+function pickVoice(){
+  const vs=speechSynthesis.getVoices();
+  ruVoice=vs.find(v=>/^ru/i.test(v.lang)&&/milena|милена/i.test(v.name))||vs.find(v=>/^ru/i.test(v.lang))||null;
+}
+if(hasTTS){pickVoice(); speechSynthesis.onvoiceschanged=pickVoice;}
+let sayToken=0;
+/* Записанный голос Pavel'а: каждая фраза — свой mp3 в audio/, имя — хеш текста.
+   audio/index.json — список записанных. Нет записи — говорит синтез Safari.
+   Играем через Web Audio: на iPad он разблокирован первым нажатием и потом звучит из таймеров. */
+const hid=t=>{let h=5381; for(const c of t) h=(Math.imul(h,33)^c.codePointAt(0))>>>0; return 'p'+h.toString(36);};
+let clipIndex=null; const CLIPS={}; let curSrc=null;
+window.__missing=new Set();
+const clipsReady=fetch('audio/index.json').then(r=>r.ok?r.json():[]).then(a=>{clipIndex=new Set(a);}).catch(()=>{clipIndex=new Set();});
+function loadClip(t){
+  const id=hid(t); if(!clipIndex||!clipIndex.has(id)) return null;
+  if(!CLIPS[id]) CLIPS[id]=fetch('audio/'+id+'.mp3').then(r=>r.arrayBuffer())
+    .then(b=>new Promise((res,rej)=>ac().decodeAudioData(b,res,rej))).catch(()=>null);
+  return CLIPS[id];
+}
+function preload(list){ clipsReady.then(()=>list.forEach(t=>loadClip(t))); }
+async function playClip(t,token){
+  await clipsReady;
+  const p=loadClip(t); if(!p){ window.__missing.add(t); return false; }
+  const buf=await p; if(!buf) return false;
+  if(token!==sayToken) return true;
+  const a=ac();
+  return new Promise(res=>{
+    const s=a.createBufferSource(); s.buffer=buf; s.connect(a.destination);
+    s.onended=()=>{ if(curSrc===s) curSrc=null; res(true); };
+    curSrc=s; s.start();
+  });
+}
+function ttsLine(t,token){
+  if(!hasTTS) return Promise.resolve();
+  return new Promise(res=>{
+    const u=new SpeechSynthesisUtterance(t);
+    u.lang='ru-RU'; if(ruVoice) u.voice=ruVoice; u.rate=.92; u.pitch=1.1;
+    let done=false; const fin=()=>{if(done) return; done=true; res();};
+    u.onend=fin; u.onerror=fin; setTimeout(fin,1800+t.length*120);
+    speechSynthesis.speak(u);
+  });
+}
+function stopVoice(){ if(curSrc){ try{curSrc.stop();}catch(_){} curSrc=null; } if(hasTTS) speechSynthesis.cancel(); }
+function hush(){ sayToken++; stopVoice(); }
+function say(text,onLine){
+  lastSay={text,onLine};
+  const token=++sayToken, list=[].concat(text).filter(Boolean);
+  stopVoice();
+  return (async()=>{
+    for(const t of list){
+      if(token!==sayToken) return;
+      if(onLine) onLine(t);
+      const ok=await playClip(t,token);
+      if(token!==sayToken) return;
+      if(!ok) await ttsLine(t,token);
+      if(token!==sayToken) return;
+      await wait(140);
+    }
+  })();
+}
+const cap=s=>s[0].toUpperCase()+s.slice(1);
+
+/* ---------- анимация и частицы ---------- */
+const ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+const easeOut=t=>1-Math.pow(1-t,3);
+const easeIn=t=>t*t*t;
+function tween(ms,fn,e){
+  e=e||ease; const my=runId;
+  return new Promise(res=>{
+    const t0=performance.now();
+    const f=now=>{ if(my!==runId) return res(); const t=Math.min(1,(now-t0)/ms); fn(e(t)); t<1?requestAnimationFrame(f):res(); };
+    requestAnimationFrame(f);
+  });
+}
+let particles=[], looping=false;
+function spawn(o){
+  const fx=$('#fx'); if(!fx) return;
+  const c=document.createElementNS(NS,'circle');
+  c.setAttribute('r',o.r||6); c.setAttribute('fill',o.color); c.setAttribute('cx',o.x); c.setAttribute('cy',o.y);
+  fx.appendChild(c); particles.push(Object.assign({age:0,g:.35,life:220},o,{el:c}));
+  if(!looping){looping=true; requestAnimationFrame(loop);}
+}
+function loop(){
+  particles=particles.filter(p=>{
+    if(!p.el.isConnected) return false;
+    p.vy+=p.g; p.x+=p.vx; p.y+=p.vy; p.age++;
+    let kill=p.age>p.life;
+    if(p.floor!=null&&p.y>=p.floor){kill=true; if(p.onLand) p.onLand(p);}
+    if(!kill&&p.hit&&p.hit(p)) kill=true;
+    if(kill){p.el.remove(); return false;}
+    p.el.setAttribute('cx',p.x.toFixed(1)); p.el.setAttribute('cy',p.y.toFixed(1));
+    if(p.fade) p.el.setAttribute('opacity',Math.max(0,1-p.age/p.life).toFixed(2));
+    return true;
+  });
+  if(particles.length) requestAnimationFrame(loop); else looping=false;
+}
+const CONF=['#E53935','#FB8C00','#FDD835','#43A047','#29B6F6','#8E44AD','#F06292'];
+function confetti(){ for(let i=0;i<80;i++) spawn({x:rand(50,950),y:rand(-60,0),vx:rand(-2,2),vy:rand(0,3),g:.12,r:rand(6,11),color:pick(CONF),life:260,floor:700}); }
+function sparkle(x,y,color){ for(let i=0;i<12;i++){const a=i/12*6.283; spawn({x,y,vx:Math.cos(a)*rand(3,6),vy:Math.sin(a)*rand(3,6),g:.05,r:rand(4,7),color:color||'#FFD54F',life:28,fade:true});} }
+
+/* ---------- детали машин ---------- */
+const DARK='#59606c', GLASS='#c9ecff';
+const FRAME=`<rect data-paint="f" x="238" y="334" width="540" height="30" rx="8" fill="${DARK}"/><rect x="770" y="322" width="24" height="48" rx="7" fill="#3d424b"/>`;
+const CAB=c=>`<path data-paint="c" fill="${c}" d="M615 334 V186 Q615 168 633 168 H704 Q722 168 733 185 L779 262 Q784 271 784 282 V334 Z"/><path fill="${GLASS}" d="M636 190 H700 Q709 190 714 199 L746 256 H636 Z"/><rect x="648" y="280" width="34" height="9" rx="4" fill="#3a3a44"/><circle data-head="1" cx="769" cy="306" r="11" fill="#ffe36b"/>`;
+function WHEEL(cx,cy,r){
+  cy=cy||382; r=r||48; let b='';
+  for(let k=0;k<3;k++){const a=k*2.0944; b+=`<circle class="nb" cx="${(cx+r*.27*Math.cos(a)).toFixed(1)}" cy="${(cy+r*.27*Math.sin(a)).toFixed(1)}" r="${(r*.094).toFixed(1)}" fill="#5a5f6a"/>`;}
+  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#2f2f36"/><circle data-paint="h" cx="${cx}" cy="${cy}" r="${(r*.52).toFixed(1)}" fill="#d5d9e0"/>${b}`;
+}
+const wheels=(xs,starts,cy,r)=>xs.map((x,i)=>({id:'w'+(i+1),name:'Колесо',kind:'wheel',start:starts[i],svg:WHEEL(x,cy,r),wc:[x,cy||382,r||48]}));
+const W3=[[895,120],[895,265],[895,410]], W2=[[905,180],[905,330]];
+let rungs=''; for(let x=278;x<=596;x+=26) rungs+=`M${x} 186 V200 `;
+let rollers=''; [290,368,447,526,605].forEach(x=>rollers+=`<circle cx="${x}" cy="395" r="20" fill="#8b909a"/>`);
+let checks=''; for(let i=0;i<12;i++) checks+=`<rect class="nb" x="${380+i*24}" y="${i%2?334:322}" width="12" height="12" fill="#2b2633"/>`;
+let signChecks=''; for(let i=0;i<4;i++) signChecks+=`<rect class="nb" x="${484+i*16}" y="${i%2?190:182}" width="8" height="8" fill="#2b2633"/>`;
+let busWins=''; for(let i=0;i<5;i++) busWins+=`<rect x="${205+i*98}" y="190" width="84" height="72" rx="10" fill="${GLASS}"/>`;
+
+const VEH={
+  dump:{name:'Самосвал',acc:'самосвал',word:'САМОСВАЛ',ground:'#DDBE8E',
+    parts:[
+      {id:'frame',name:'Рама',start:[690,612],svg:FRAME},
+      {id:'body',name:'Кузов',start:[210,540],svg:`<path data-paint="b" fill="#FBC02D" d="M244 194 H604 V326 H268 L244 296 Z"/><path class="ln" d="M330 210 V312 M418 210 V312 M506 210 V312"/><rect data-paint="r" x="236" y="186" width="376" height="16" rx="6" fill="#F9A825"/>`},
+      {id:'cab',name:'Кабина',start:[125,250],svg:CAB('#FB8C00')},
+      ...wheels([340,450,690],W3)
+    ],
+    facts:['Это самосвал!','Он возит песок, землю и камни на стройку.','Кузов поднимается, и груз сам высыпается. Поэтому он и называется самосвал!','Большой самосвал везёт столько, сколько весят три слона.','Нажми на самосвал!'],
+    acts:[{f:'dumpUnload',done:'Высыпал песок!'},{f:'dumpReload',done:'Привёз новый песок!'}],
+    quiz:[
+      {q:'Что возит самосвал?',yes:'Правильно! Самосвал возит песок, землю и камни.',opts:[{e:'🪨',t:'Песок и камни',ok:1},{e:'🥛',t:'Молоко'},{e:'🎈',t:'Шарики'}]},
+      {q:'Где работает самосвал?',yes:'Да! Самосвал работает на стройке.',opts:[{e:'🏗️',t:'На стройке',ok:1},{e:'🌊',t:'В море'},{e:'🚀',t:'В космосе'}]},
+      {q:'Что поднимается, чтобы высыпать песок? Покажи!',yes:'Верно! Кузов поднимается, и песок высыпается.',opts:[{part:'body',t:'Кузов',ok:1},{part:'cab',t:'Кабина'},{part:'wheel',t:'Колёса'}]},
+      {q:'Большой самосвал везёт столько, сколько весят...',yes:'Правильно! Целых три слона!',opts:[{e:'🐘🐘🐘',t:'Три слона',ok:1},{e:'🐱',t:'Котёнок'},{e:'🐭',t:'Мышка'}]}
+    ]},
+  fire:{name:'Пожарная',acc:'пожарную машину',word:'ПОЖАРНАЯ',ground:'#A5D46A',
+    parts:[
+      {id:'frame',name:'Рама',start:[690,612],svg:FRAME},
+      {id:'body',name:'Кузов',start:[210,545],svg:`<rect data-paint="b" x="244" y="212" width="360" height="114" rx="6" fill="#E53935"/><path class="ln" d="M334 224 V296 M424 224 V296 M514 224 V296"/><circle data-paint="k" cx="560" cy="256" r="20" fill="#FDD835"/><rect x="252" y="300" width="344" height="14" rx="5" fill="#ECEFF1"/>`},
+      {id:'ladder',name:'Лестница',start:[210,636],svg:`<rect data-paint="l" x="252" y="180" width="362" height="26" rx="6" fill="#cfd5dd"/><path class="ln" d="${rungs}"/>`},
+      {id:'cab',name:'Кабина',start:[125,250],svg:CAB('#E53935')},
+      {id:'light',name:'Мигалка',start:[125,430],svg:`<rect data-blink="1" x="649" y="140" width="42" height="24" rx="10" fill="#3d7bff"/><rect x="642" y="160" width="56" height="10" rx="3" fill="${DARK}"/>`},
+      ...wheels([340,450,690],W3)
+    ],
+    facts:['Это пожарная машина!','Она спешит на помощь, когда что-то горит. Мигалка и сирена просят всех уступить дорогу.','Наверху лестница. По ней пожарные забираются высоко, к самым окнам.','Нажми на машину, потушим огонь!'],
+    acts:[{f:'fireWater',done:'Пожар потушен! Ура!'},{f:'fireDrive',done:['Съездили на вызов и вернулись!','Ой-ой… опять горит!']}],
+    quiz:[
+      {q:'Куда спешит пожарная машина?',yes:'Да! Пожарные спешат туда, где пожар.',opts:[{e:'🔥',t:'Где пожар',ok:1},{e:'🏖️',t:'На пляж'},{e:'🛒',t:'В магазин'}]},
+      {q:'Чем пожарные тушат огонь?',yes:'Правильно! Огонь тушат водой.',opts:[{e:'💧',t:'Водой',ok:1},{e:'🧃',t:'Соком'},{e:'🍦',t:'Мороженым'}]},
+      {q:'Где у машины лестница? Покажи!',yes:'Верно! По лестнице пожарные забираются высоко.',opts:[{part:'ladder',t:'Лестница',ok:1},{part:'body',t:'Кузов'},{part:'wheel',t:'Колёса'}]},
+      {q:'Что мигает и просит уступить дорогу? Покажи!',yes:'Да! Это мигалка. А сирена гудит: уи-уи!',opts:[{part:'light',t:'Мигалка',ok:1},{part:'cab',t:'Кабина'},{part:'frame',t:'Рама'}]}
+    ]},
+  exc:{name:'Экскаватор',acc:'экскаватор',word:'КОВШ',wordSay:'Собери слово «ковш». Ковшом копает экскаватор!',ground:'#DDBE8E',
+    parts:[
+      {id:'tracks',name:'Гусеница',start:[215,600],svg:`<rect x="252" y="360" width="392" height="70" rx="35" fill="#34343c"/>${rollers}`},
+      {id:'corpus',name:'Корпус',start:[830,585],svg:`<path data-paint="h" fill="#FBC02D" d="M270 288 V256 Q270 244 282 244 H412 Q424 244 424 256 V288 Z"/><path class="ln" d="M298 258 V274 M320 258 V274 M342 258 V274"/><path data-paint="p" fill="#FBC02D" d="M262 300 Q262 286 278 286 H548 Q562 286 562 300 V356 H262 Z"/><rect x="290" y="318" width="250" height="12" rx="4" fill="#2f2f36"/>`},
+      {id:'cab',name:'Кабина',start:[120,215],svg:`<path data-paint="c" fill="#FBC02D" d="M436 288 V182 Q436 164 454 164 H518 Q538 164 543 184 L554 288 Z"/><path fill="${GLASS}" d="M452 182 H516 Q526 182 528 192 L536 250 H452 Z"/>`},
+      {id:'boom',name:'Стрела',start:[560,545],svg:`<path data-paint="s" fill="#FBC02D" d="M548 300 L690 136 Q705 122 720 138 L724 150 L578 312 Q562 322 550 312 Z"/><path data-paint="a" fill="#F9A825" d="M700 140 Q712 128 726 140 L816 278 L792 296 L698 158 Z"/><circle cx="712" cy="146" r="11" fill="${DARK}"/><circle cx="562" cy="300" r="11" fill="${DARK}"/>`},
+      {id:'bucket',name:'Ковш',start:[120,400],svg:`<path data-paint="k" fill="#8d939d" d="M796 282 Q854 296 836 352 L822 362 L810 354 L798 364 L786 356 L772 360 Q772 318 796 282 Z"/><circle cx="804" cy="290" r="9" fill="${DARK}"/>`}
+    ],
+    facts:['Это экскаватор!','Он копает землю большим ковшом: ямы, канавы и котлованы для домов.','Он ездит на гусеницах, поэтому не вязнет в грязи.','Верхняя часть с кабиной и ковшом умеет поворачиваться по кругу.','Нажми на экскаватор, он покопает!'],
+    acts:[{f:'excDig',done:'Выкопал целую кучу!'},{f:'excSwing',done:'Повернулся и насыпал вторую кучу!'}],
+    quiz:[
+      {q:'Что умеет экскаватор?',yes:'Правильно! Экскаватор копает землю.',opts:[{e:'⛏️',t:'Копать',ok:1},{e:'✈️',t:'Летать'},{e:'🏊',t:'Плавать'}]},
+      {q:'Чем экскаватор копает? Покажи!',yes:'Верно! Ковшом.',opts:[{part:'bucket',t:'Ковш',ok:1},{part:'cab',t:'Кабина'},{part:'tracks',t:'Гусеница'}]},
+      {q:'На чём ездит экскаватор? Покажи!',yes:'Да! На гусеницах, поэтому он не вязнет в грязи.',opts:[{part:'tracks',t:'Гусеницы',ok:1},{part:'boom',t:'Стрела'},{part:'cab',t:'Кабина'}]},
+      {q:'Где работает экскаватор?',yes:'Правильно! На стройке он копает ямы для домов.',opts:[{e:'🏗️',t:'На стройке',ok:1},{e:'☁️',t:'В облаках'},{e:'🛁',t:'В ванной'}]}
+    ]},
+  taxi:{name:'Такси',acc:'такси',word:'ТАКСИ',ground:'#B9C0C8',road:1,
+    parts:[
+      {id:'body',name:'Кузов',start:[560,600],svg:`<path data-paint="b" fill="#FDD835" d="M262 365 Q242 365 244 345 L248 314 Q252 294 276 292 L360 286 H700 Q756 288 774 316 L784 344 Q786 365 764 365 Z"/>${checks}<path class="ln" d="M512 296 V356"/><circle data-head="1" cx="768" cy="322" r="9" fill="#ffe36b"/><rect x="246" y="304" width="10" height="20" rx="3" fill="#E53935"/>`},
+      {id:'roof',name:'Крыша',start:[200,500],svg:`<path data-paint="r" fill="#FDD835" d="M372 288 L414 214 Q421 202 436 202 H586 Q600 202 610 214 L676 288 Z"/><path fill="${GLASS}" d="M392 284 L424 228 Q428 220 438 220 H504 V284 Z"/><path fill="${GLASS}" d="M520 220 H584 Q594 220 600 228 L646 284 H520 Z"/>`},
+      {id:'sign',name:'Шашечки',start:[110,250],svg:`<rect data-paint="s" x="474" y="176" width="76" height="26" rx="6" fill="#FDD835"/>${signChecks}`},
+      ...wheels([345,680],W2,388,42)
+    ],
+    facts:['Это такси!','Такси возит людей туда, куда им нужно.','Наверху шашечки, чтобы все видели: это такси.','Нажми на такси!'],
+    acts:[{f:'taxiHonk',done:'Би-бип! Такси приехало!'},{f:'drive',done:'Отвёз пассажира и вернулся!'}],
+    count:{n:[2,3],shift:-60,door:512,seats:[[440,256],[486,256],[572,256]],where:'в такси'},
+    quiz:[
+      {q:'Кого возит такси?',yes:'Правильно! Такси возит людей.',opts:[{e:'👨‍👩‍👦',t:'Людей',ok:1},{e:'🪨',t:'Камни'},{e:'🐟',t:'Рыбок'}]},
+      {q:'Где у такси шашечки? Покажи!',yes:'Верно! Шашечки наверху, на крыше.',opts:[{part:'sign',t:'Шашечки',ok:1},{part:'wheel',t:'Колёса'},{part:'body',t:'Кузов'}]},
+      {q:'Сколько колёс у такси?',yes:'Правильно, четыре! Два мы видим, а ещё два с другой стороны.',opts:[{e:'4',t:'Четыре',ok:1},{e:'1',t:'Одно'},{e:'7',t:'Семь'}]}
+    ]},
+  bus:{name:'Автобус',acc:'автобус',word:'АВТОБУС',ground:'#B9C0C8',road:1,
+    parts:[
+      {id:'body',name:'Кузов',fixed:1,svg:`<rect data-paint="b" x="180" y="160" width="650" height="210" rx="28" fill="#1E88E5"/><path fill="${GLASS}" d="M790 178 H808 Q826 180 828 200 V300 H790 Z"/><rect x="186" y="296" width="600" height="16" fill="#ECEFF1"/><circle data-head="1" cx="812" cy="338" r="10" fill="#ffe36b"/>`},
+      {id:'wins',name:'Окна',start:[430,600],svg:busWins},
+      {id:'door',name:'Дверь',start:[110,250],svg:`<rect x="702" y="186" width="74" height="176" rx="6" fill="${GLASS}"/><path class="ln" d="M739 192 V356"/>`},
+      {id:'mirror',name:'Зеркало',start:[110,450],svg:`<path d="M826 214 L846 196" fill="none"/><rect x="840" y="176" width="16" height="42" rx="6" fill="${DARK}"/>`},
+      ...wheels([300,640],W2)
+    ],
+    facts:['Это автобус!','Он возит много людей сразу.','Автобус ездит по маршруту и останавливается на остановках.','В большой автобус помещается больше пятидесяти человек!','Нажми на автобус!'],
+    acts:[{f:'busDoor',done:'Пш-ш! Двери открылись и закрылись!'},{f:'drive',done:'Проехал по маршруту и вернулся!'}],
+    count:{n:[3,5],shift:-170,door:739,seats:[[247,228],[345,228],[443,228],[541,228],[639,228]],where:'в автобусе'},
+    quiz:[
+      {q:'Кого возит автобус?',yes:'Правильно! Автобус возит много людей.',opts:[{e:'👨‍👩‍👧‍👦',t:'Людей',ok:1},{e:'🐄',t:'Коров'},{e:'🍎',t:'Яблоки'}]},
+      {q:'Где автобус ждёт людей?',yes:'Да! На остановке.',opts:[{e:'🚏',t:'На остановке',ok:1},{e:'🏖️',t:'На пляже'},{e:'🌳',t:'В лесу'}]},
+      {q:'Через что люди заходят в автобус? Покажи!',yes:'Верно! Через дверь.',opts:[{part:'door',t:'Дверь',ok:1},{part:'wins',t:'Окна'},{part:'wheel',t:'Колёса'}]}
+    ]},
+  amb:{name:'Скорая',acc:'скорую помощь',word:'СКОРАЯ',ground:'#B9C0C8',road:1,
+    parts:[
+      {id:'box',name:'Кузов',start:[210,545],svg:`<path data-paint="b" fill="#FFFFFF" d="M246 365 V196 Q246 178 264 178 H596 V365 Z"/><rect x="250" y="302" width="342" height="16" fill="#E53935"/>`},
+      {id:'cab',name:'Кабина',start:[110,250],svg:`<path data-paint="c" fill="#FFFFFF" d="M596 365 V198 H662 Q682 198 694 214 L756 290 Q784 298 784 326 V365 Z"/><path fill="${GLASS}" d="M612 214 H660 Q672 214 680 224 L730 288 H612 Z"/><circle data-head="1" cx="770" cy="332" r="9" fill="#ffe36b"/>`},
+      {id:'cross',name:'Крест',start:[640,560],svg:`<path data-paint="x" fill="#E53935" d="M404 214 H436 V234 H456 V266 H436 V286 H404 V266 H384 V234 H404 Z"/>`},
+      {id:'light',name:'Мигалка',start:[110,440],svg:`<rect data-blink="1" x="548" y="156" width="40" height="22" rx="9" fill="#3d7bff"/><rect x="542" y="172" width="52" height="9" rx="3" fill="${DARK}"/>`},
+      ...wheels([345,690],W2,388,42)
+    ],
+    facts:['Это скорая помощь!','Она спешит к тем, кто заболел или ушибся.','Внутри врачи и всё, что нужно, чтобы помочь.','Если кому-то плохо, звонят по номеру сто три.','Нажми на скорую!'],
+    acts:[{f:'ambSiren',done:'Ти-ту, ти-ту! Скорая спешит на помощь!'},{f:'drive',done:'Помогли и вернулись в больницу!'}],
+    quiz:[
+      {q:'К кому спешит скорая?',yes:'Правильно! К тем, кто заболел.',opts:[{e:'🤒',t:'Кто заболел',ok:1},{e:'🎂',t:'На праздник'},{e:'🛒',t:'В магазин'}]},
+      {q:'Кто едет в скорой?',yes:'Да! Врач.',opts:[{e:'🧑‍⚕️',t:'Врач',ok:1},{e:'🧑‍🍳',t:'Повар'},{e:'🧑‍🚀',t:'Космонавт'}]},
+      {q:'Где красный крест? Покажи!',yes:'Верно! По кресту все узнают скорую помощь.',opts:[{part:'cross',t:'Крест',ok:1},{part:'light',t:'Мигалка'},{part:'wheel',t:'Колёса'}]},
+      {q:'По какому номеру звонят в скорую?',yes:'Правильно! Сто три. Запомни!',opts:[{e:'103',t:'Сто три',ok:1},{e:'5',t:'Пять'},{e:'1000',t:'Тысяча'}]}
+    ]}
+};
+const ORDER=['dump','fire','exc','taxi','bus','amb'];
+const ICON={build:'🔧',paint:'🎨',show:'💡',puzzle:'🧩',count:'🔢',word:'🔤',quiz:'❓'};
+const flowOf=vid=>['build','paint','show','puzzle'].concat(VEH[vid].count?['count']:[],['word','quiz']);
+const COLORS=[['#E53935','Красный'],['#FB8C00','Оранжевый'],['#FDD835','Жёлтый'],['#43A047','Зелёный'],['#29B6F6','Голубой'],['#1E58C8','Синий'],['#8E44AD','Фиолетовый'],['#F06292','Розовый'],['#8D6E63','Коричневый'],['#3a3a44','Чёрный']];
+let paintState={}, curColor=COLORS[0][0];
+const doneSet=new Set(JSON.parse(localStorage.getItem('savva-cars-done')||'[]'));
+
+/* ---------- общее ---------- */
+let curVid=null;
+function setStep(s,vid){
+  const menu=s==='menu';
+  $('#homeBtn').classList.toggle('hidden',menu);
+  $('#steps').classList.toggle('hidden',menu);
+  if(!menu){
+    const fl=flowOf(vid), idx=fl.indexOf(s);
+    $('#steps').innerHTML=fl.map((k,i)=>`<span class="${i===idx?'on':i<idx?'done':''}">${ICON[k]}</span>`).join('');
+  }
+  $('#palette').classList.toggle('on',s==='paint');
+}
+function goNext(vid,cur){
+  const fl=flowOf(vid), i=fl.indexOf(cur);
+  const n=fl[i+1];
+  if(!n) return finale(vid);
+  ({build:startBuild,paint:startPaint,show:startShow,puzzle:startPuzzle,count:startCount,word:startWord,quiz:startQuiz})[n](vid);
+}
+function toSvg(svg,e){ const p=svg.createSVGPoint(); p.x=e.clientX; p.y=e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); }
+function vehMarkup(vid){
+  return VEH[vid].parts.map(p=>`<g data-part="${p.id}"${p.wc?` data-wc="${p.wc}"`:''}><g class="in">${p.svg}</g></g>`).join('');
+}
+function applyPaint(root,vid,mode){
+  const st=paintState[vid]||{}; const any=Object.keys(st).length>0;
+  root.querySelectorAll('[data-paint]').forEach(el=>{
+    const key=el.closest('[data-part]').getAttribute('data-part')+':'+el.getAttribute('data-paint');
+    if(st[key]) el.setAttribute('fill',st[key]);
+    else if(mode==='paint'||any) el.setAttribute('fill','#ffffff');
+  });
+}
+function svgEl(tag,attrs,parent){ const e=document.createElementNS(NS,tag); for(const k in attrs) e.setAttribute(k,attrs[k]); if(parent) parent.appendChild(e); return e; }
+
+/* общий «перетаскиватель» для сборки, пазла и букв */
+function dragEngine(svg,tray,placed,items,o){
+  const draw=st=>{ const [cx,cy]=st.home; st.g.setAttribute('transform',`translate(${st.dx.toFixed(1)} ${st.dy.toFixed(1)})`+(st.lift?` translate(${cx} ${cy}) scale(1.07) translate(${-cx} ${-cy})`:'')); };
+  items.forEach(st=>{ st.g.__st=st; st.g.classList.add('dr'); draw(st); });
+  let drag=null;
+  const api={draw,idle:performance.now(),busy:()=>!!drag};
+  svg.addEventListener('pointerdown',e=>{
+    api.idle=performance.now(); if(drag) return;
+    const g=e.target.closest&&e.target.closest('.dr'); if(!g||!g.__st||g.__st.placed) return;
+    e.preventDefault();
+    const st=g.__st, pt=toSvg(svg,e);
+    drag={st,ox:pt.x-st.dx,oy:pt.y-st.dy,id:e.pointerId};
+    st.lift=true; tray.appendChild(g); draw(st);
+    try{svg.setPointerCapture(e.pointerId);}catch(_){}
+    SFX.pick(); if(o.onPick) o.onPick(st);
+  });
+  svg.addEventListener('pointermove',e=>{
+    if(!drag||e.pointerId!==drag.id) return;
+    const st=drag.st, pt=toSvg(svg,e);
+    st.dx=Math.max(40,Math.min(960,pt.x-drag.ox+st.home[0]))-st.home[0];
+    st.dy=Math.max(30,Math.min(630,pt.y-drag.oy+st.home[1]))-st.home[1];
+    draw(st);
+  });
+  const end=e=>{
+    if(!drag||e.pointerId!==drag.id) return;
+    const st=drag.st; drag=null; st.lift=false; draw(st); api.idle=performance.now();
+    const t=o.target(st,st.home[0]+st.dx,st.home[1]+st.dy);
+    if(!t) return;
+    st.placed=true;
+    const x0=st.dx,y0=st.dy, tx=t.home[0]-st.home[0], ty=t.home[1]-st.home[1];
+    tween(140,k=>{st.dx=x0+(tx-x0)*k; st.dy=y0+(ty-y0)*k; draw(st);});
+    if(o.insert) o.insert(st,t); else placed.appendChild(st.g);
+    SFX.snap(); sparkle(t.home[0],t.home[1]);
+    o.onPlace(st,t);
+  };
+  svg.addEventListener('pointerup',end); svg.addEventListener('pointercancel',end);
+  return api;
+}
+/* подсказка: через 12 с бездействия качнуть одну деталь */
+function idleHint(my,api,items,phrase,onHint){
+  (async()=>{
+    while(my===runId){
+      await wait(1000);
+      if(my!==runId||api.busy()||performance.now()-api.idle<12000) continue;
+      const st=items.find(s=>!s.placed); if(!st) return;
+      api.idle=performance.now();
+      say(typeof phrase==='function'?phrase(st):phrase);
+      if(onHint) onHint(st,true);
+      const bx=st.dx; await tween(900,t=>{st.dx=bx+Math.sin(t*25)*10*(1-t); api.draw(st);},t=>t);
+      if(!st.placed){st.dx=bx; api.draw(st);}
+      if(onHint) onHint(st,false);
+    }
+  })();
+}
+
+/* ---------- меню ---------- */
+function showMenu(){
+  runId++; setStep('menu');
+  stage.innerHTML=`<div class="menu"><h1>Выбери машину!</h1><div class="cards">${ORDER.map(v=>`
+    <button class="card" data-v="${v}">${doneSet.has(v)?'<span class="star">⭐</span>':''}
+      <svg viewBox="170 100 700 345"><g class="veh">${vehMarkup(v)}</g></svg><b>${VEH[v].name}</b></button>`).join('')}</div></div>`;
+  stage.querySelectorAll('.card').forEach(b=>b.addEventListener('click',()=>{SFX.pick(); startBuild(b.dataset.v);}));
+}
+
+/* ---------- 1. собери ---------- */
+function startBuild(vid){
+  const my=++runId; curVid=vid; setStep('build',vid); paintState[vid]={}; preloadVehicle(vid);
+  const V=VEH[vid], SNAP=95;
+  stage.innerHTML=`<svg id="sv" viewBox="0 0 1000 660" preserveAspectRatio="xMidYMid meet">
+    <rect class="ground-hint" x="180" y="428" width="700" height="8" rx="4"/>
+    <g id="sil" class="veh sil">${V.parts.filter(p=>!p.fixed).map(p=>`<g data-sil="${p.id}">${p.svg}</g>`).join('')}</g>
+    <g id="placed" class="veh"></g><g id="tray" class="veh"></g><g id="fx"></g></svg>`;
+  const svg=$('#sv'), tray=$('#tray'), placed=$('#placed');
+  const filled=new Set();
+  const items=V.parts.map((p,i)=>{
+    const g=svgEl('g',{},tray); g.innerHTML=p.svg;
+    const bb=g.getBBox(), pad=bb.width<90?34:18;
+    const hit=svgEl('rect',{class:'hit',x:bb.x-pad,y:bb.y-pad,width:bb.width+2*pad,height:bb.height+2*pad});
+    g.insertBefore(hit,g.firstChild);
+    const st={p,i,g,home:[bb.x+bb.width/2,bb.y+bb.height/2],placed:false,lift:false,slot:i,dx:0,dy:0};
+    if(p.fixed){ st.placed=true; filled.add(p.id); placed.appendChild(g); }
+    else { st.dx=p.start[0]-st.home[0]; st.dy=p.start[1]-st.home[1]; }
+    return st;
+  });
+  const movable=items.filter(s=>!s.p.fixed);
+  shuffle(movable).forEach(st=>tray.appendChild(st.g));
+  const api=dragEngine(svg,tray,placed,movable,{
+    onPick:st=>say(st.p.name),
+    target:(st,cx,cy)=>{
+      const slots=st.p.kind?items.filter(o=>o.p.kind===st.p.kind&&!filled.has(o.p.id)):(filled.has(st.p.id)?[]:[st]);
+      let best=null,bd=1e9; slots.forEach(o=>{const d=Math.hypot(o.home[0]-cx,o.home[1]-cy); if(d<bd){bd=d;best=o;}});
+      return best&&bd<=SNAP?best:null;
+    },
+    insert:(st,t)=>{ st.slot=t.i; const after=[...placed.children].find(c=>c.__st&&c.__st.slot>st.slot); placed.insertBefore(st.g,after||null); },
+    onPlace:(st,t)=>{ filled.add(t.p.id); if(filled.size===items.length) win(); }
+  });
+  items.filter(s=>s.p.fixed).forEach(s=>{s.g.__st=s;});
+  idleHint(my,api,movable,st=>[st.p.name,'Куда поставим?'],(st,on)=>{
+    const sil=svg.querySelector(`[data-sil="${st.p.id}"]`); if(!sil) return;
+    if(on) tween(900,t=>sil.setAttribute('opacity',(1+Math.sin(t*12)*1.5).toFixed(2)),t=>t).then(()=>sil.removeAttribute('opacity'));
+  });
+  async function win(){
+    await wait(250); if(my!==runId) return;
+    SFX.win(); confetti();
+    await say(['Ура!',`Ты собрал ${V.acc}!`,'Теперь раскрась!']);
+    await wait(400); if(my===runId) goNext(vid,'build');
+  }
+  say(`Собери ${V.acc}! Перетащи детали на тёмные места.`);
+}
+
+/* ---------- 2. раскрась ---------- */
+function startPaint(vid){
+  const my=++runId; setStep('paint',vid);
+  stage.innerHTML=`<svg id="sv" viewBox="150 60 760 440" preserveAspectRatio="xMidYMid meet"><g id="veh" class="veh">${vehMarkup(vid)}</g><g id="fx"></g></svg>`;
+  const svg=$('#sv'); applyPaint(svg,vid,'paint');
+  const pal=$('#palette');
+  let painted=0;
+  svg.addEventListener('pointerdown',e=>{
+    // попал в окно, полоску или ступеньку — красим основную часть этой детали
+    let t=e.target; const partEl=t.closest&&t.closest('[data-part]'); if(!partEl) return;
+    if(!t.getAttribute('data-paint')) t=partEl.querySelector('[data-paint]'); if(!t) return;
+    const key=t.getAttribute('data-paint');
+    e.preventDefault();
+    const pid=partEl.getAttribute('data-part');
+    t.setAttribute('fill',curColor); paintState[vid][pid+':'+key]=curColor;
+    SFX.paint(); const p=toSvg(svg,e); sparkle(p.x,p.y,curColor);
+    // галочка появляется только после трёх закрашенных частей — раньше ребёнок жмёт её вместо раскраски
+    if(++painted===3){ const ok=pal.querySelector('.ok'); ok.style.display=''; ok.classList.add('pulse'); setTimeout(()=>{ if(my===runId) say('Когда закончишь, нажми на зелёную галочку!'); },900); }
+  });
+  pal.innerHTML=COLORS.map(([c,n])=>`<button class="sw${c===curColor?' sel':''}" style="background:${c}" data-c="${c}" data-n="${n}"></button>`).join('')+`<button class="ok" aria-label="Готово" style="display:none">✓</button>`;
+  (async()=>{ // напоминание, если долго не красит
+    let last=0;
+    while(my===runId&&painted===0){ await wait(1000); if(++last%14===0&&my===runId&&painted===0) say('Выбери цвет внизу и нажми на машину.'); }
+  })();
+  pal.querySelectorAll('.sw').forEach(b=>b.addEventListener('click',()=>{
+    curColor=b.dataset.c; pal.querySelectorAll('.sw').forEach(x=>x.classList.toggle('sel',x===b)); SFX.color(); say(b.dataset.n);
+  }));
+  pal.querySelector('.ok').addEventListener('click',()=>{SFX.pick(); goNext(vid,'paint');});
+  say(['Раскрась машину!','Выбери цвет внизу и нажми на машину.']);
+}
+
+/* ---------- сцены ---------- */
+const FLAMES=`<path class="fl" fill="#FF7043" d="M910 352 C880 352 876 320 892 298 C896 314 902 312 902 298 C902 282 912 270 918 258 C922 280 942 292 938 322 C936 344 926 352 910 352 Z"/><path class="fl f2" fill="#FFD54F" d="M910 352 C896 352 893 336 902 322 C906 330 910 328 910 318 C918 328 927 337 923 346 C921 351 916 352 910 352 Z"/>`;
+function bgMarkup(vid){
+  const V=VEH[vid];
+  let extra='';
+  if(vid==='dump') extra=`<g class="sc"><path d="M850 432 L874 372 L898 432 Z" fill="#FB8C00"/><path d="M922 432 L946 372 L970 432 Z" fill="#FB8C00"/></g>`;
+  if(vid==='fire') extra=`<g class="sc"><rect x="830" y="232" width="160" height="200" fill="#F4D3A1"/><path d="M815 238 L910 160 L1005 238 Z" fill="#C0583A"/><rect x="868" y="286" width="84" height="70" rx="6" fill="#4a4060"/><rect x="934" y="378" width="36" height="54" rx="4" fill="#8D6E63"/></g>`;
+  if(vid==='bus') extra=`<g class="sc"><rect x="938" y="250" width="12" height="182" fill="${DARK}"/><rect x="904" y="222" width="80" height="56" rx="10" fill="#43A047"/></g><text x="944" y="252" text-anchor="middle" dominant-baseline="central" font-size="40" font-weight="900" fill="#fff">А</text>`;
+  if(vid==='amb') extra=`<g class="sc"><rect x="850" y="200" width="160" height="232" fill="#fff"/><rect x="878" y="240" width="40" height="40" rx="4" fill="${GLASS}"/><rect x="940" y="240" width="40" height="40" rx="4" fill="${GLASS}"/><path fill="#E53935" d="M918 300 H942 V316 H958 V340 H942 V356 H918 V340 H902 V316 H918 Z"/><rect x="900" y="372" width="60" height="60" rx="4" fill="${GLASS}"/></g>`;
+  const road=V.road?`<rect y="430" width="1000" height="70" fill="#8E969F"/><path d="M0 466 H1000" stroke="#fff" stroke-width="7" stroke-dasharray="44 30"/>`:'';
+  return `<rect width="1000" height="440" fill="#BFE6FF"/><circle cx="90" cy="80" r="42" fill="#FFD54F"/>
+    <g fill="#fff"><ellipse cx="300" cy="90" rx="70" ry="24"/><ellipse cx="340" cy="72" rx="44" ry="26"/><ellipse cx="700" cy="120" rx="64" ry="20"/><ellipse cx="736" cy="104" rx="38" ry="22"/></g>
+    <rect y="430" width="1000" height="230" fill="${V.ground}"/>${road}${extra}`;
+}
+function workPic(vid){
+  let fx='', top='';
+  const dots=(arr,cols)=>arr.map((p,i)=>`<circle cx="${p[0]}" cy="${p[1]}" r="${7+(i%3)*1.5}" fill="${cols[i%cols.length]}"/>`).join('');
+  if(vid==='dump'){ fx=`<path fill="#C9A066" d="M90 434 Q200 330 310 434 Z"/>`; top=dots([[200,330],[188,362],[214,356],[180,392],[204,398],[192,300],[176,420]],['#C8A165','#B88E55','#D9B77E']); }
+  if(vid==='exc'){ fx=`<path fill="#8A6A47" d="M740 434 Q820 360 900 434 Z"/>`; top=dots([[812,318],[826,344],[806,368],[822,392],[810,412],[830,300]],['#8A6A47','#7A5C3C','#A07C55']); }
+  if(vid==='fire'){ fx=`<g transform="translate(910 352) scale(.45) translate(-910 -352)">${FLAMES}</g>`; const p=[]; for(let f=3;f<=39;f+=3) p.push([587+8.07*f,61-.52*f+.175*f*f]); top=dots(p,['#4FC3F7','#81D4FA','#29B6F6']); }
+  const C=VEH[vid].count;
+  if(C) top=C.seats.slice(0,C.n[1]).map((s,i)=>`<text x="${s[0]}" y="${s[1]}" text-anchor="middle" dominant-baseline="central" font-size="44">${['🧒','👩','👴','👧','👨'][i]}</text>`).join('');
+  return `${bgMarkup(vid)}${fx}<g class="veh pv">${vehMarkup(vid)}</g>${top}`;
+}
+function posePic(root,vid){
+  const q=s=>root.querySelector(`[data-part="${s}"]`);
+  if(vid==='dump') q('body').setAttribute('transform','rotate(-32 250 322)');
+  if(vid==='fire') q('ladder').setAttribute('transform','rotate(-22 262 196)');
+  if(vid==='exc'){ q('boom').setAttribute('transform','rotate(-12 562 300)'); q('bucket').setAttribute('transform','rotate(-12 562 300) rotate(-40 804 290)'); }
+  root.querySelectorAll('[data-blink]').forEach(el=>el.setAttribute('fill','#ff3b3b'));
+}
+
+/* ---------- 3. что умеет ---------- */
+let piles={}, fireLevel=1, SH=null;
+function makePile(key,px,color){ const el=svgEl('path',{fill:color},$('#piles')); piles[key]={el,px,h:0}; drawPile(key); }
+function drawPile(key){ const p=piles[key], w=10+p.h*2.6; p.el.setAttribute('d',`M${p.px-w} 434 Q${p.px} ${434-2*p.h} ${p.px+w} 434 Z`); }
+function growPile(key,d){ const p=piles[key]; if(!p) return; p.h=Math.min(48,p.h+d); drawPile(key); }
+function setFire(l){ fireLevel=l; const w=$('#fireWrap'); if(w) w.setAttribute('transform',`translate(910 352) scale(${Math.max(0,l).toFixed(3)}) translate(-910 -352)`); }
+function placeVeh(x){
+  SH.drive.setAttribute('transform',`translate(${x.toFixed(1)} 0)`);
+  SH.wheels.forEach(w=>w.g.setAttribute('transform',`rotate(${(x/w.r*57.3).toFixed(1)} ${w.c[0]} ${w.c[1]})`));
+}
+async function roll(x0,x1,ms,e){ SFX.rumble(ms/1000); await tween(ms,t=>placeVeh(x0+(x1-x0)*t),e); }
+function blink(sec){
+  const els=[...SH.veh.querySelectorAll('[data-blink]')]; let on=false;
+  const iv=setInterval(()=>{on=!on; els.forEach(el=>el.setAttribute('fill',on?'#ff3b3b':'#3d7bff'));},220);
+  return wait(sec*1000).then(()=>{clearInterval(iv); els.forEach(el=>el.setAttribute('fill','#3d7bff'));});
+}
+function flashHeads(n){
+  const els=[...SH.veh.querySelectorAll('[data-head]')];
+  (async()=>{ for(let i=0;i<n*2;i++){ els.forEach(el=>el.setAttribute('fill',i%2?'#ffe36b':'#ffffff')); await wait(180);} })();
+}
+
+function sceneMarkup(vid){
+  return `<svg id="sv" viewBox="0 0 1000 660" preserveAspectRatio="xMidYMid slice">${bgMarkup(vid)}
+    ${vid==='fire'?`<g id="fireWrap">${FLAMES}</g>`:''}<g id="piles"></g>
+    <g id="drive"><g id="veh" class="veh">${vehMarkup(vid)}</g></g><g id="people"></g>
+    <g id="fx"></g></svg>`;
+}
+function initScene(vid){
+  const svg=$('#sv');
+  applyPaint(svg,vid,'show');
+  SH={vid,svg,drive:$('#drive'),veh:$('#veh'),
+      wheels:[...svg.querySelectorAll('[data-wc]')].map(g=>{const a=g.getAttribute('data-wc').split(',').map(Number); return {g:g.querySelector('.in'),c:[a[0],a[1]],r:a[2]};})};
+  piles={}; fireLevel=1; EX={a:0,b:0};
+  return SH;
+}
+
+async function startShow(vid){
+  const my=++runId; setStep('show',vid);
+  stage.innerHTML=sceneMarkup(vid)+`<div id="fact" class="fact"></div><button class="next" aria-label="Дальше" style="display:none">➜</button>`;
+  const {veh}=initScene(vid), fact=$('#fact'), V=VEH[vid];
+  if(vid==='dump'){
+    makePile('a',205,'#C9A066');
+    const load=svgEl('path',{id:'load',fill:'#D2AE74',d:'M262 196 Q320 140 420 160 Q500 128 590 196 Z'});
+    const body=veh.querySelector('[data-part="body"] .in'); body.insertBefore(load,body.firstChild);
+  }
+  if(vid==='exc'){ makePile('r',820,'#8A6A47'); makePile('l',80,'#8A6A47'); }
+  const nextBtn=$('.next');
+  nextBtn.addEventListener('click',()=>{SFX.pick(); goNext(vid,'show');});
+  let actI=0, seen=0, busy=false, nudged=false, lastTap=performance.now();
+  // стрелка «дальше» появляется только когда все действия машины посмотрели
+  const nudge=()=>{ if(nudged||my!==runId) return; nudged=true; nextBtn.style.display=''; nextBtn.classList.add('pulse'); };
+  await roll(-900,0,2300,easeOut);
+  if(my!==runId) return;
+  veh.addEventListener('pointerdown',async e=>{
+    e.preventDefault(); lastTap=performance.now(); if(busy) return; busy=true; hush(); veh.classList.remove('hint'); fact.classList.remove('on');
+    const a=V.acts[actI]; actI=(actI+1)%V.acts.length;
+    await ACT[a.f](my);
+    if(my!==runId) return;
+    seen=Math.max(seen,actI===0?V.acts.length:actI);
+    const lines=[].concat(a.done);
+    if(seen<V.acts.length) lines.push('Нажми на машину ещё раз!');
+    else if(!nudged) lines.push('А теперь нажми на оранжевую стрелку!');
+    if(seen>=V.acts.length) nudge();
+    busy=false; lastTap=performance.now();
+    if(seen<V.acts.length) veh.classList.add('hint');
+    say(lines,t=>{fact.textContent=t; fact.classList.add('on');});
+  });
+  fact.classList.add('on');
+  await say(V.facts,t=>{fact.textContent=t;});
+  if(my===runId&&!busy&&seen===0) veh.classList.add('hint');
+  lastTap=performance.now();
+  // напоминание, пока не посмотрели все действия
+  while(my===runId&&seen<V.acts.length){
+    await wait(1000);
+    if(!busy&&performance.now()-lastTap>14000){ lastTap=performance.now(); say(seen?'Нажми на машину ещё раз!':'Нажми на машину!',t=>{fact.textContent=t; fact.classList.add('on');}); }
+  }
+}
+
+const ACT={
+  async dumpUnload(my){
+    const body=SH.veh.querySelector('[data-part="body"]'), load=$('#load');
+    SFX.rumble(1);
+    await tween(900,t=>body.setAttribute('transform',`rotate(${(-32*t).toFixed(2)} 250 322)`));
+    SFX.sand(1.8);
+    for(let i=0;i<50;i++) setTimeout(()=>{ if(my===runId) spawn({x:rand(188,228),y:rand(250,312),vx:rand(-2.4,-.6),vy:rand(-1,0),r:rand(6,10),color:pick(['#C8A165','#B88E55','#D9B77E']),floor:430,onLand:()=>growPile('a',.5)}); },i*32);
+    await tween(1600,t=>load.setAttribute('opacity',(1-t).toFixed(2)));
+    await wait(400);
+    await tween(800,t=>body.setAttribute('transform',`rotate(${(-32*(1-t)).toFixed(2)} 250 322)`));
+  },
+  async dumpReload(my){
+    SFX.honk(); await wait(400);
+    await roll(0,1150,1500,easeIn);
+    $('#load').setAttribute('opacity','1');
+    await wait(500);
+    await roll(-1000,0,1800,easeOut);
+  },
+  async fireWater(my){
+    const ladder=SH.veh.querySelector('[data-part="ladder"]');
+    if(fireLevel<.5) await tween(600,t=>setFire(t));
+    SFX.siren(4); const bl=blink(3.8);
+    const A=-22;
+    await tween(900,t=>ladder.setAttribute('transform',`rotate(${(A*t).toFixed(2)} 262 196)`));
+    const r=A*Math.PI/180, lx=352, ly=-3;
+    const sx=262+lx*Math.cos(r)-ly*Math.sin(r), sy=196+lx*Math.sin(r)+ly*Math.cos(r);
+    SFX.sand(2.6);
+    for(let i=0;i<80;i++) setTimeout(()=>{
+      if(my!==runId) return;
+      const T=rand(38,48), tx=rand(880,945), ty=rand(290,345), g=.35;
+      spawn({x:sx,y:sy,vx:(tx-sx)/T,vy:(ty-sy-.5*g*T*T)/T,g,r:rand(5,8),color:pick(['#4FC3F7','#81D4FA','#29B6F6']),life:90,
+        hit:p=>{ if(p.x>862&&p.x<960&&p.y>262&&p.y<360){ setFire(Math.max(0,fireLevel-.035)); return true;} return false; }});
+    },i*32);
+    await wait(3000);
+    if(fireLevel>0) await tween(400,t=>setFire(fireLevel*(1-t)));
+    await bl;
+    await tween(800,t=>ladder.setAttribute('transform',`rotate(${(A*(1-t)).toFixed(2)} 262 196)`));
+  },
+  async fireDrive(my){
+    SFX.siren(5); const bl=blink(4.6);
+    await roll(0,1150,1500,easeIn);
+    await wait(500);
+    await roll(-1050,0,1900,easeOut);
+    await bl;
+    await tween(700,t=>setFire(t));
+  },
+  async excDig(my){ await excCycle(my,'r'); },
+  async excSwing(my){
+    let s=1;
+    const upper=['corpus','cab','boom','bucket'].map(id=>SH.veh.querySelector(`[data-part="${id}"]`));
+    const flip=v=>{s=v; upper.forEach(g=>g.setAttribute('data-s',v.toFixed(3))); excSet();};
+    SFX.rumble(1.2); await tween(1200,t=>flip(Math.cos(t*Math.PI)));
+    await excCycle(my,'l');
+    SFX.rumble(1.2); await tween(1200,t=>flip(-Math.cos(t*Math.PI)));
+    flip(1);
+  },
+  async taxiHonk(my){
+    SFX.honk(); flashHeads(3);
+    await tween(700,t=>SH.veh.setAttribute('transform',`translate(0 ${(-Math.abs(Math.sin(t*Math.PI*3))*10).toFixed(1)})`),t=>t);
+    SH.veh.removeAttribute('transform'); await wait(300);
+  },
+  async busDoor(my){
+    const door=SH.veh.querySelector('[data-part="door"] .in');
+    SFX.door(); await tween(500,t=>door.setAttribute('opacity',(1-.8*t).toFixed(2)));
+    await wait(1200); SFX.door();
+    await tween(500,t=>door.setAttribute('opacity',(.2+.8*t).toFixed(2)));
+    SFX.honk();
+  },
+  async ambSiren(my){
+    SFX.amb(3); flashHeads(4); await blink(3);
+  },
+  async drive(my){
+    if(VEH[SH.vid].acts.some(a=>a.f==='ambSiren')){ SFX.amb(4); blink(4); }
+    else SFX.honk();
+    await wait(300);
+    await roll(0,1150,1500,easeIn);
+    await wait(600);
+    await roll(-1050,0,1900,easeOut);
+  }
+};
+/* экскаватор: a — стрела, b — ковш, s — поворот верхней части */
+let EX={a:0,b:0};
+function excSet(){
+  const q=id=>SH.veh.querySelector(`[data-part="${id}"]`);
+  const sTr=g=>{ const s=+(g.getAttribute('data-s')||1); return `translate(448 0) scale(${s} 1) translate(-448 0)`; };
+  ['corpus','cab'].forEach(id=>{const g=q(id); g.setAttribute('transform',sTr(g));});
+  const bm=q('boom'), bk=q('bucket');
+  bm.setAttribute('transform',`${sTr(bm)} rotate(${EX.a.toFixed(2)} 562 300)`);
+  bk.setAttribute('transform',`${sTr(bk)} rotate(${EX.a.toFixed(2)} 562 300) rotate(${EX.b.toFixed(2)} 804 290)`);
+}
+async function excCycle(my,side){
+  SFX.rumble(.8); await tween(700,t=>{EX.a=14*t; excSet();});
+  SFX.sand(.5); await tween(600,t=>{EX.b=60*t; excSet();});
+  SFX.rumble(.8); await tween(800,t=>{EX.a=14-26*t; excSet();});
+  SFX.sand(1.2);
+  const x0=side==='r'?800:56, x1=side==='r'?840:96;
+  for(let i=0;i<34;i++) setTimeout(()=>{ if(my===runId) spawn({x:rand(x0,x1),y:rand(250,290),vx:rand(-.8,.8),vy:rand(0,1),r:rand(6,10),color:pick(['#8A6A47','#7A5C3C','#A07C55']),floor:430,onLand:()=>growPile(side,1.1)}); },250+i*30);
+  await tween(600,t=>{EX.b=60-100*t; excSet();});
+  await wait(900);
+  await tween(700,t=>{EX.a=-12+12*t; EX.b=-40+40*t; excSet();});
+}
+
+/* ---------- 4. пазл ---------- */
+function startPuzzle(vid){
+  const my=++runId; setStep('puzzle',vid);
+  const S=.56, FX=220, FY=40, COLS=3, ROWS=2, CW=1000/COLS, CH=660/ROWS;
+  const SLOTS=[[115,135],[115,322],[895,135],[895,322],[378,550],[622,550]];
+  let clips=''; const cells=[];
+  for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){ const i=r*COLS+c; clips+=`<clipPath id="cp${i}"><rect x="${c*CW}" y="${r*CH}" width="${CW}" height="${CH}"/></clipPath>`; cells.push({i,c,r}); }
+  stage.innerHTML=`<svg id="sv" viewBox="0 0 1000 660" preserveAspectRatio="xMidYMid meet"><defs>${clips}<g id="pic">${workPic(vid)}</g></defs>
+    <rect x="${FX-8}" y="${FY-8}" width="${1000*S+16}" height="${660*S+16}" rx="16" fill="#fff"/>
+    <g transform="translate(${FX} ${FY}) scale(${S})" opacity=".22"><use href="#pic"/></g>
+    <path class="pzgrid" d="M${FX+CW*S} ${FY} V${FY+660*S} M${FX+2*CW*S} ${FY} V${FY+660*S} M${FX} ${FY+CH*S} H${FX+1000*S}"/>
+    <g id="placed"></g><g id="tray"></g><g id="fx"></g></svg>`;
+  const svg=$('#sv'), tray=$('#tray'), placed=$('#placed'), pic=$('#pic');
+  applyPaint(pic,vid,'show'); posePic(pic,vid);
+  const sh=shuffle(cells);
+  let count=0;
+  const items=cells.map(cell=>{
+    const x=cell.c*CW, y=cell.r*CH;
+    const g=svgEl('g',{},tray);
+    g.innerHTML=`<g transform="translate(${FX} ${FY}) scale(${S})"><rect x="${x}" y="${y}" width="${CW}" height="${CH}" fill="#fff"/><g clip-path="url(#cp${cell.i})"><use href="#pic"/></g><rect class="pzb" x="${x}" y="${y}" width="${CW}" height="${CH}" rx="4" style="stroke-width:8"/></g>`;
+    const st={g,home:[FX+S*(x+CW/2),FY+S*(y+CH/2)],placed:false,lift:false};
+    const slot=SLOTS[sh.indexOf(cell)]; st.dx=slot[0]-st.home[0]; st.dy=slot[1]-st.home[1];
+    return st;
+  });
+  const api=dragEngine(svg,tray,placed,items,{
+    target:(st)=>Math.hypot(st.dx,st.dy)<=85?st:null,
+    onPlace:()=>{ if(++count===items.length) win(); }
+  });
+  idleHint(my,api,items,'Возьми этот кусочек. Где он в картинке?');
+  async function win(){
+    await wait(250); if(my!==runId) return;
+    svg.querySelectorAll('.pzb,.pzgrid').forEach(el=>el.style.opacity=0);
+    SFX.win(); confetti();
+    await say('Ура! Картинка собрана!');
+    await wait(500); if(my===runId) goNext(vid,'puzzle');
+  }
+  say('Собери картинку! Перетащи кусочки в рамку.');
+}
+
+/* ---------- 5. посчитай пассажиров ---------- */
+async function startCount(vid){
+  const my=++runId; setStep('count',vid);
+  const C=VEH[vid].count, N=randi(C.n[0],C.n[1]);
+  stage.innerHTML=sceneMarkup(vid)+`<div class="countq"><h2>Сколько человек ${C.where}?</h2><div class="opts"></div></div>`;
+  initScene(vid);
+  placeVeh(C.shift);
+  const ppl=$('#people'), heads=svgEl('g',{},ppl);
+  const faces=shuffle(['🧒','👧','👦','👩','👨','👵','👴']);
+  const xs=[]; for(let i=0;i<N;i++) xs.push(938-i*64);
+  let inside=0, walking=false;
+  const people=xs.map((x,i)=>{
+    const t=svgEl('text',{x:xs[N-1-i],y:428,'text-anchor':'middle',class:'ppl'},ppl); t.textContent=faces[i]; return t;
+  });
+  say(`Пассажиры ждут ${vid==='bus'?'автобус':'такси'}. Нажимай на каждого, и они сядут. Считай вместе со мной!`);
+  people.forEach(t=>t.addEventListener('pointerdown',async e=>{
+    e.preventDefault(); if(walking||t.__in) return; walking=true; t.__in=1;
+    const x0=+t.getAttribute('x'), x1=C.door+C.shift;
+    await tween(Math.max(400,(x0-x1)*1.6),k=>{ t.setAttribute('x',(x0+(x1-x0)*k).toFixed(1)); t.setAttribute('y',(428-Math.abs(Math.sin(k*Math.PI*5))*10).toFixed(1)); },t=>t);
+    await tween(250,k=>t.setAttribute('opacity',(1-k).toFixed(2)));
+    const seat=C.seats[inside];
+    const h=svgEl('text',{x:seat[0]+C.shift,y:seat[1],'text-anchor':'middle','dominant-baseline':'central','font-size':44},heads); h.textContent=t.textContent;
+    inside++; SFX.snap(); sparkle(seat[0]+C.shift,seat[1]);
+    say(cap(NUM[inside])+'!');
+    walking=false;
+    if(inside===N) ask();
+  }));
+  async function ask(){
+    await wait(1200); if(my!==runId) return;
+    const q=$('.countq'), box=q.querySelector('.opts');
+    let opts=[N]; while(opts.length<3){ const v=randi(1,6); if(!opts.includes(v)) opts.push(v); }
+    opts=shuffle(opts);
+    box.innerHTML=opts.map(v=>`<button class="opt" data-v="${v}"><div class="em">${v}</div></button>`).join('');
+    q.classList.add('on');
+    say([`Сколько человек ${C.where}?`,NUM[opts[0]]+',',NUM[opts[1]]+',','или '+NUM[opts[2]]+'?']);
+    let locked=false;
+    box.querySelectorAll('.opt').forEach(b=>b.addEventListener('click',async()=>{
+      if(locked) return;
+      if(+b.dataset.v===N){
+        locked=true; b.classList.add('yes'); SFX.win(); confetti();
+        await say(['Правильно!',cap(NUM[N])+'!','Поехали!']);
+        if(my!==runId) return;
+        q.classList.remove('on');
+        heads.setAttribute('data-x','0');
+        await tween(1500,k=>{ const x=C.shift+(1150-C.shift)*easeIn(k); placeVeh(x); heads.setAttribute('transform',`translate(${(x-C.shift).toFixed(1)} 0)`); },t=>t);
+        if(my===runId) goNext(vid,'count');
+      } else { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake','no'); SFX.miss(); say('Нет, давай посчитаем ещё раз!'); }
+    }));
+  }
+}
+
+/* ---------- 6. собери слово ---------- */
+// Буква называется по имени: «бэ», «эс», «ка» (решение Pavel'а 08.12 после прослушивания:
+// звуки «ссс» и шёпот звучали глупо). Каждая буква — отдельная запись audio/буквы-варианты/<буква>-<вариант>.mp3,
+// скопированная в audio/ под хешем названия; выбор варианта — LETTER_PICK в tools/letters.py.
+const LETTER={'А':'а','Б':'бэ','В':'вэ','Г':'гэ','Д':'дэ','Е':'е','Ё':'ё','Ж':'жэ','З':'зэ','И':'и','Й':'и краткое',
+  'К':'ка','Л':'эль','М':'эм','Н':'эн','О':'о','П':'пэ','Р':'эр','С':'эс','Т':'тэ','У':'у','Ф':'эф','Х':'ха','Ц':'цэ',
+  'Ч':'че','Ш':'ша','Щ':'ща','Ъ':'твёрдый знак','Ы':'ы','Ь':'мягкий знак','Э':'э','Ю':'ю','Я':'я'};
+const snd=ch=>LETTER[ch]||ch.toLowerCase();
+function startWord(vid){
+  const my=++runId; setStep('word',vid);
+  const V=VEH[vid], W=[...V.word], n=W.length;
+  const SW=Math.min(100,Math.floor(900/n)-12), SHh=Math.round(SW*1.2), GAP=12;
+  const total=n*SW+(n-1)*GAP, x0=500-total/2, SY=218;
+  stage.innerHTML=`<svg id="sv" viewBox="0 0 1000 660" preserveAspectRatio="xMidYMid meet">
+    <g id="mini" class="veh" transform="translate(500 105) scale(.38) translate(-510 -300)">${vehMarkup(vid)}</g>
+    <g id="slots"></g><rect id="hl" class="slot-hl" width="${SW+14}" height="${SHh+14}" rx="18"/>
+    <g id="placed"></g><g id="tray"></g><g id="fx"></g></svg>`;
+  const svg=$('#sv'), tray=$('#tray'), placed=$('#placed'), slotsG=$('#slots'), hl=$('#hl');
+  applyPaint($('#mini'),vid,'show');
+  const fs=Math.round(SW*.84);
+  const slots=W.map((ch,i)=>{
+    const x=x0+i*(SW+GAP);
+    svgEl('rect',{class:'slot',x,y:SY,width:SW,height:SHh,rx:14},slotsG);
+    const t=svgEl('text',{x:x+SW/2,y:SY+SHh/2+4,'text-anchor':'middle','dominant-baseline':'central','font-size':fs,'font-weight':900,fill:'#2b2633',opacity:.14},slotsG); t.textContent=ch;
+    return {ch,i,home:[x+SW/2,SY+SHh/2],filled:false};
+  });
+  const moveHL=()=>{ const s=slots.find(s=>!s.filled); if(!s){hl.style.display='none'; return;} hl.setAttribute('x',s.home[0]-SW/2-7); hl.setAttribute('y',s.home[1]-SHh/2-7); };
+  moveHL();
+  // плитки внизу, в два ряда, вперемешку
+  const order=shuffle(W.map((ch,i)=>i)), perRow=Math.ceil(n/2), TW=SW+26;
+  const items=order.map((wi,k)=>{
+    const ch=W[wi], row=Math.floor(k/perRow), inRow=row===0?perRow:n-perRow, col=k%perRow;
+    const cx=500-(inRow*TW)/2+col*TW+TW/2+rand(-8,8), cy=(row===0?448:582)+rand(-5,5);
+    const g=svgEl('g',{class:'tile'},tray);
+    const hx=slots[wi].home[0], hy=slots[wi].home[1];
+    g.innerHTML=`<rect x="${hx-SW/2}" y="${hy-SHh/2}" width="${SW}" height="${SHh}" rx="14"/><text class="ltr" x="${hx}" y="${hy+4}" text-anchor="middle" dominant-baseline="central" style="font-size:${fs}px" fill="${pick(CONF.filter(c=>c!=='#FDD835'))}">${ch}</text>`;
+    return {g,ch,home:[hx,hy],dx:cx-hx,dy:cy-hy,placed:false,lift:false};
+  });
+  let count=0;
+  const api=dragEngine(svg,tray,placed,items,{
+    onPick:st=>say(snd(st.ch)),
+    target:(st,cx,cy)=>{
+      let best=null,bd=1e9;
+      slots.forEach(s=>{ if(s.filled||s.ch!==st.ch) return; const d=Math.hypot(s.home[0]-cx,s.home[1]-cy); if(d<bd){bd=d;best=s;} });
+      return best&&bd<=85?best:null;
+    },
+    onPlace:(st,s)=>{ s.filled=true; moveHL(); if(++count===n) win(); }
+  });
+  idleHint(my,api,items,()=>{ const s=slots.find(s=>!s.filled); return s?['Найди букву:',snd(s.ch)]:''; },(st,on)=>{});
+  async function win(){
+    await wait(300); if(my!==runId) return;
+    SFX.win(); confetti();
+    const tiles=items.slice().sort((a,b)=>a.home[0]-b.home[0]);
+    for(const st of tiles){
+      if(my!==runId) return;
+      st.lift=true; api.draw(st); tone(500+tiles.indexOf(st)*60,.12,'triangle',.15);
+      await wait(380); st.lift=false; api.draw(st);
+    }
+    await say(['Получилось слово:',V.word.toLowerCase()+'!']);
+    await wait(400); if(my===runId) goNext(vid,'word');
+  }
+  say([wordIntro(V),'Первая буква:',snd(W[0]),'Найди её внизу!']);
+}
+
+/* ---------- 7. вопросы ---------- */
+function startQuiz(vid,qi){
+  qi=qi||0; const my=++runId; setStep('quiz',vid);
+  const list=VEH[vid].quiz, Q=list[qi];
+  const opts=shuffle(Q.opts);
+  stage.innerHTML=`<div class="quiz"><div class="qdots">${list.map((_,i)=>`<i class="${i<=qi?'on':''}"></i>`).join('')}</div>
+    <h2>${Q.q}</h2><div class="opts">${opts.map((o,i)=>`<button class="opt" data-i="${i}">${o.part
+      ?`<svg viewBox="170 100 700 345"><g class="veh">${vehMarkup(vid)}</g></svg>`
+      :`<div class="em${[...o.e].length>2?' s':''}">${o.e}</div>`}<span>${o.t}</span></button>`).join('')}</div></div>`;
+  const btns=[...stage.querySelectorAll('.opt')];
+  btns.forEach((b,i)=>{
+    const o=opts[i]; if(!o.part) return;
+    const s=b.querySelector('svg'); applyPaint(s,vid,'show');
+    s.querySelectorAll('[data-part]').forEach(g=>{ const id=g.getAttribute('data-part'); const on=o.part==='wheel'?/^w\d/.test(id):id===o.part; g.setAttribute('opacity',on?1:.13); });
+  });
+  let locked=false;
+  btns.forEach((b,i)=>b.addEventListener('click',async()=>{
+    if(locked) return; const o=opts[i];
+    if(o.ok){
+      locked=true; b.classList.add('yes'); btns.forEach(x=>{ if(x!==b) x.classList.add('no'); }); SFX.win();
+      await say(Q.yes); if(my!==runId) return; await wait(350);
+      if(my!==runId) return;
+      qi+1<list.length?startQuiz(vid,qi+1):goNext(vid,'quiz');
+    } else {
+      b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake','no');
+      SFX.miss(); say(pick(['Нет, попробуй ещё!','Не-а! Подумай ещё.']));
+    }
+  }));
+  const n=opts.map(o=>o.t.toLowerCase());
+  say([Q.q,n[0]+',',n[1]+',','или '+n[2]+'?']);
+}
+function finale(vid){
+  const my=++runId; setStep('quiz',vid);
+  doneSet.add(vid); localStorage.setItem('savva-cars-done',JSON.stringify([...doneSet]));
+  const nv=ORDER[(ORDER.indexOf(vid)+1)%ORDER.length];
+  stage.innerHTML=`<div class="quiz final"><div class="bigstar">⭐</div><h2>Молодец! Ты всё знаешь про ${VEH[vid].acc}!</h2>
+    <div class="row"><button class="next pulse" aria-label="Следующая машина">➜</button></div></div>`;
+  SFX.win();
+  $('.final .next').addEventListener('click',()=>{SFX.pick(); startBuild(nv);});
+  say(['Молодец, Савва!',`Ты всё знаешь про ${VEH[vid].acc}!`,`Нажми на стрелку, соберём ${VEH[nv].acc}!`]);
+}
+
+/* ---------- каталог фраз для озвучки ----------
+   t — что говорит игра (ключ записи), v — что отправляем в ElevenLabs: тот же текст с тегами эмоций.
+   Новая фраза в коде → строка здесь → tools/voice.py допишет только её. */
+const wordIntro=V=>V.wordSay||`Собери слово «${V.word.toLowerCase()}»!`;
+function phraseCatalog(vid){
+  const L=[], add=(t,pre,v)=>L.push({t,v:v||((pre?pre+' ':'')+t)});
+  const EX='[excited]', CH='[cheerfully]', WARM='[warmly, with a smile]', CUR='[curious]', PL='[playfully]';
+  if(!vid){
+    add('Привет, Савва! Выбери машину!',EX,'[excited] Привет, Савва! [laughs] Выбери машину!');
+    add('Выбери машину!',CH);
+    add('Ура!',null,'[excited] Ура-а-а! [laughs]');
+    add('Теперь раскрась!',CH); add('Раскрась машину!',EX); add('Выбери цвет внизу и нажми на машину.',CH);
+    add('Когда закончишь, нажми на зелёную галочку!',CH);
+    add('Нажми на машину!',CH); add('Нажми на машину ещё раз!',null,'[cheerfully] Нажми на машину… [whispers] ещё разок!');
+    add('А теперь нажми на оранжевую стрелку!',EX);
+    add('Собери картинку! Перетащи кусочки в рамку.',CH); add('Возьми этот кусочек. Где он в картинке?',CUR);
+    add('Ура! Картинка собрана!',null,'[excited] Ура-а! [laughs] Картинка собрана!');
+    add('Куда поставим?',CUR);
+    add('Нет, попробуй ещё!',PL); add('Не-а! Подумай ещё.',null,'[playfully] Не-а! [laughs] Подумай ещё.');
+    add('Нет, давай посчитаем ещё раз!',PL);
+    add('Правильно!',EX); add('Поехали!',EX);
+    add('Получилось слово:',EX); add('Первая буква:',CH); add('Найди её внизу!',CH); add('Найди букву:',CH);
+    add('Молодец, Савва!',null,'[excited] Молодец, Савва! [laughs]');
+    COLORS.forEach(c=>add(c[1],CH));
+    for(let n=1;n<=6;n++){ add(cap(NUM[n])+'!',EX); add(NUM[n]+',',CH); add('или '+NUM[n]+'?',CUR); }
+    const letters=new Set(ORDER.map(v=>VEH[v].word).join(''));
+    letters.forEach(ch=>add(snd(ch),null,'@letter'));   // буквы записаны отдельно (tools/letters.py), не через voice.py
+    return L;
+  }
+  const V=VEH[vid];
+  add(`Собери ${V.acc}! Перетащи детали на тёмные места.`,CH);
+  add(`Ты собрал ${V.acc}!`,EX);
+  V.parts.forEach(p=>{ if(!L.some(x=>x.t===p.name)) add(p.name,CH); });
+  V.facts.forEach((f,i)=>add(f,i===0?EX:i===V.facts.length-1?CH:WARM));
+  V.acts.forEach(a=>[].concat(a.done).forEach(d=>add(d,/^Ой/.test(d)?'[sad]':EX)));
+  add(wordIntro(V),CH); add(V.word.toLowerCase()+'!',EX);
+  V.quiz.forEach(q=>{ add(q.q,CUR); add(q.yes,EX); q.opts.forEach(o=>{ const n=o.t.toLowerCase(); add(n+',',CH); add('или '+n+'?',CUR); }); });
+  if(V.count){ add(`Пассажиры ждут ${vid==='bus'?'автобус':'такси'}. Нажимай на каждого, и они сядут. Считай вместе со мной!`,CH); add(`Сколько человек ${V.count.where}?`,CUR); }
+  add(`Ты всё знаешь про ${V.acc}!`,EX);
+  const nv=ORDER[(ORDER.indexOf(vid)+1)%ORDER.length];
+  add(`Нажми на стрелку, соберём ${VEH[nv].acc}!`,CH);
+  return L;
+}
+function allPhrases(){ const m=new Map(); [null,...ORDER].forEach(v=>phraseCatalog(v).forEach(x=>{ if(!m.has(x.t)) m.set(x.t,x); })); return [...m.values()]; }
+function preloadVehicle(vid){ preload(phraseCatalog(vid).map(x=>x.t)); }
+
+/* ---------- запуск ---------- */
+$('#homeBtn').addEventListener('click',()=>{SFX.pick(); hush(); showMenu(); say('Выбери машину!');});
+$('#sayBtn').addEventListener('click',()=>{ if(lastSay) say(lastSay.text,lastSay.onLine); });
+$('#startBtn').addEventListener('click',()=>{
+  ac(); $('#splash').remove();
+  const el=document.documentElement, rf=el.requestFullscreen||el.webkitRequestFullscreen;
+  try{ if(rf&&!window.navigator.standalone){ const p=rf.call(el); if(p&&p.catch) p.catch(()=>{}); } }catch(_){}
+  preload(phraseCatalog(null).map(x=>x.t)); showMenu(); say('Привет, Савва! Выбери машину!');
+});
+document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+document.addEventListener('gesturestart',e=>e.preventDefault());
+// для проверки: ?go=taxi:count открывает нужный шаг сразу
+(function(){ const m=location.search.match(/go=(\w+):(\w+)/); if(!m) return; window.__go=()=>{ ({build:startBuild,paint:startPaint,show:startShow,puzzle:startPuzzle,count:startCount,word:startWord,quiz:startQuiz})[m[2]](m[1]); }; })();
+</script>
+</body>
+</html>
