@@ -150,6 +150,11 @@ function cityCreate(o){
     <g id="crider"></g><g id="cover"></g><g id="fx"></g></svg>`;
   const svg=$('#sv'), carG=$('#ccar'), riderG=$('#crider'), routeG=$('#croute'), marksG=$('#cmarks'), over=$('#cover');
   $('#steps').innerHTML=`<div class="coinbox">${COIN_SVG}<b>0</b></div>`;
+  // голос можно выключить и играть только со звуками машины (Pavel 08.12); выбор помнится
+  let voice=localStorage.getItem('savva-city-voice')!=='off';
+  const sb=$('#sayBtn'), showVoice=()=>{ sb.textContent=voice?'🔊':'🔇'; sb.setAttribute('aria-label',voice?'Выключить голос':'Включить голос'); };
+  showVoice();
+  sayBtnOverride=()=>{ voice=!voice; try{ localStorage.setItem('savva-city-voice',voice?'on':'off'); }catch(_){} showVoice(); SFX.pick(); if(!voice) hush(); };
 
   // места: дверь — дорога у ближайшего края квартала
   const places=[];
@@ -177,6 +182,7 @@ function cityCreate(o){
   const start=o.start||[8,5];
   const car={x:cCenter(start)[0],y:cCenter(start)[1],ang:0,v:0,node:start,path:[],target:null};
   const C={svg,car,places,spots,marks:[],lock:false,idle:performance.now(),
+    say:lines=>{ if(voice) say(lines); }, voiceOn:()=>voice,
     onArrive:null,onCarTap:null,onTap:null,
     alive:()=>my===runId,
     tileOf:(x,y)=>[Math.floor(x/CT),Math.floor(y/CT)],

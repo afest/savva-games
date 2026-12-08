@@ -1,7 +1,9 @@
 'use strict';
 /* ---------- Такси в городе: возить пассажиров, пока не надоест ----------
    Человек на тротуаре машет рукой → подъехал, сел → на карте мигает, куда везти → довёз, монетка → следующий.
-   Без проигрыша и без таймера. Если 12 с ничего не происходит — голос и мигающий путь до цели. */
+   Без проигрыша и без таймера. Если 12 с ничего не происходит — голос и мигающий путь до цели.
+   Голос подробно объясняет первые две поездки, дальше говорит только «Едем в …» и хвалит на 5 и 10 монетках,
+   остальное — звуками (Pavel 08.12: «слишком часто озвучен, надоедает»). 🔊 в городе выключает голос совсем. */
 const TAXI_PAX=['🙋‍♀️','🙋‍♂️','🙋','🙋‍♀️','🙋‍♂️'];
 const TAXI_TO={home:'Едем домой!',park:'Едем в парк!',shop:'Едем в магазин!',school:'Едем в школу!',playground:'Едем на площадку!'};
 const TAXI_SAY={
@@ -25,6 +27,7 @@ function startCityTaxi(){
   const T={phase:'pickup',mark:null,pax:null,place:null,lastKind:null,fares:0};
   C.taxi=T;
   C.onCarTap=()=>{ SFX.honk(); };
+  const full=()=>C.coins<2;   // первые две поездки голос объясняет всё
 
   function newFare(first){
     if(my!==runId) return;
@@ -35,7 +38,8 @@ function startCityTaxi(){
     T.phase='pickup'; T.pax=e;
     T.mark=C.addMark({tile:s.road,at:s.at,color:'#43A047',svg:paxBadge(e),kind:'pickup'});
     C.idle=performance.now();
-    say(first?TAXI_SAY.intro.concat(TAXI_SAY.wave):TAXI_SAY.next);
+    tone(880,.12,'sine',.12); tone(1175,.22,'sine',.12,null,.12);   // «дзынь» — новый пассажир
+    if(first) C.say(TAXI_SAY.intro.concat(TAXI_SAY.wave)); else if(full()) C.say(TAXI_SAY.next);
   }
 
   async function pickup(m){
@@ -55,7 +59,7 @@ function startCityTaxi(){
     T.place=place; T.lastKind=k; T.phase='drop';
     T.mark=C.addMark({tile:place.door,at:place.c,color:'#FB8C00',svg:PIN,kind:'drop'});
     C.lock=false; C.idle=performance.now();
-    say([TAXI_TO[k],TAXI_SAY.go]);
+    C.say(full()?[TAXI_TO[k],TAXI_SAY.go]:TAXI_TO[k]);
   }
 
   async function drop(m){
@@ -69,10 +73,10 @@ function startCityTaxi(){
     const n=await C.addCoin(C.car.x,C.car.y);
     if(my!==runId) return;
     T.fares=n;
-    const lines=[TAXI_SAY.paid];
+    const lines=n<=2?[TAXI_SAY.paid]:[];
     if(n%5===0){ SFX.win(); confetti(); lines.push(n===5?TAXI_SAY.five:n===10?TAXI_SAY.ten:TAXI_SAY.many); }
     C.lock=false;
-    say(lines);
+    if(lines.length) C.say(lines);
     await wait(1400);
     newFare(false);
   }
@@ -88,7 +92,7 @@ function startCityTaxi(){
       await wait(1000);
       if(my!==runId||C.lock||C.moving()||!T.mark||performance.now()-C.idle<12000) continue;
       C.idle=performance.now();
-      say(T.phase==='pickup'?TAXI_SAY.wave:TAXI_SAY.hintDrop);
+      C.say(T.phase==='pickup'?TAXI_SAY.wave:TAXI_SAY.hintDrop);
       T.mark.big(true); C.hintRoute(T.mark.tile);
       const mk=T.mark; setTimeout(()=>{ if(mk.el) mk.big(false); },3500);
     }

@@ -36,6 +36,20 @@ const N = +(process.argv[4] || 10);
   const scr = (x, y) => page.evaluate(([x, y]) => { const m = document.querySelector("#sv").getScreenCTM(); return [m.a * x + m.e, m.d * y + m.f]; }, [x, y]);
   const state = () => page.evaluate(() => { const C = window.__city, T = C.taxi; return { phase: T.phase, mark: T.mark && T.mark.tile, coins: C.coins, lock: C.lock }; });
 
+  // считаем, что говорит голос: по фразам на каждую поездку
+  await page.evaluate(() => { window.__says = []; const o = window.say; window.say = function (t, l) { window.__says.push([].concat(t).join(" | ")); return o(t, l); }; });
+  const takeSays = () => page.evaluate(() => window.__says.splice(0));
+  const fare = async (i) => {
+    for (const want of ["pickup", "drop"]) {
+      await page.waitForFunction((w) => { const T = window.__city.taxi; return T.phase === w && T.mark && !window.__city.lock; }, want, { timeout: 15000 });
+      const s = await state();
+      const [x, y] = await scr(s.mark[0] * 60 + 30, s.mark[1] * 60 + 30);
+      await page.mouse.click(x, y);
+      await page.waitForFunction((tile) => { const T = window.__city.taxi; return !T.mark || T.mark.tile !== tile; }, s.mark, { timeout: 15000 });
+    }
+    await page.waitForFunction((n) => window.__city.coins >= n, i + 1, { timeout: 10000 });
+  };
+
   const t0 = Date.now();
   for (let i = 0; i < N; i++) {
     for (const want of ["pickup", "drop"]) {
@@ -52,15 +66,34 @@ const N = +(process.argv[4] || 10);
     }
     await page.waitForFunction((n) => window.__city.coins >= n, i + 1, { timeout: 10000 });
     if (i === 4) await page.screenshot({ path: `${OUT}/city-3-five.png` });
+    console.log(`  поездка ${i + 1}: голос —`, JSON.stringify(await takeSays()));
   }
   const end = await state();
   console.log(`пассажиров: ${end.coins} за ${((Date.now() - t0) / 1000).toFixed(0)} с, ошибок: ${errors.length}`);
 
-  // подсказка через 12 с бездействия
+  // 🔊 → 🔇: голос молчит две поездки подряд
+  await page.click("#sayBtn");
+  const icon = await page.$eval("#sayBtn", (b) => b.textContent);
+  await takeSays();
+  await fare(end.coins); await fare(end.coins + 1);
+  const quiet = await takeSays();
+  console.log(`выключатель: ${icon}, за 2 поездки без голоса сказано: ${quiet.length}`);
+  if (icon !== "🔇" || quiet.length) errors.push("голос не выключился");
+
+  // подсказка через 12 с бездействия (голос выключен — только мигающий путь)
   await page.waitForFunction(() => window.__city.taxi.phase === "pickup" && window.__city.taxi.mark, null, { timeout: 15000 });
   await page.waitForTimeout(13500);
   await page.screenshot({ path: `${OUT}/city-4-hint.png` });
+  console.log("подсказка без голоса, сказано:", (await takeSays()).length);
+  // выключатель запоминается и после выхода в меню 🔊 снова «повторить»
+  await page.click("#homeBtn"); await page.waitForTimeout(200);
+  const menuIcon = await page.$eval("#sayBtn", (b) => b.textContent);
+  await page.click(".citycard"); await page.waitForTimeout(300);
+  const back = await page.$eval("#sayBtn", (b) => b.textContent);
+  console.log(`в меню: ${menuIcon}, снова в городе: ${back}`);
+  if (menuIcon !== "🔊" || back !== "🔇") errors.push("выключатель не запомнился");
   console.log("нет записи для:", JSON.stringify(await page.evaluate(() => [...window.__missing])));
   await browser.close();
+  console.log("ошибок всего:", errors.length, errors.join("; "));
   if (errors.length || end.coins < N) process.exit(1);
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -388,8 +388,10 @@ const doneSet=new Set(JSON.parse(localStorage.getItem('savva-cars-done')||'[]'))
 
 /* ---------- общее ---------- */
 let curVid=null;
+let sayBtnOverride=null;   // в городе 🔊 — выключатель голоса (js/city.js), в остальных этапах — «повторить»
 function setStep(s,vid){
   const menu=s==='menu';
+  sayBtnOverride=null; $('#sayBtn').textContent='🔊'; $('#sayBtn').setAttribute('aria-label','Повторить');
   $('#homeBtn').classList.toggle('hidden',menu);
   $('#steps').classList.toggle('hidden',menu);
   if(s==='city') $('#steps').innerHTML='';   // в городе вместо шагов — счётчик монеток (js/city.js)
@@ -1021,7 +1023,7 @@ function preloadVehicle(vid){ preload(phraseCatalog(vid).map(x=>x.t)); }
 
 /* ---------- запуск ---------- */
 $('#homeBtn').addEventListener('click',()=>{SFX.pick(); hush(); showMenu(); say('Выбери машину!');});
-$('#sayBtn').addEventListener('click',()=>{ if(lastSay) say(lastSay.text,lastSay.onLine); });
+$('#sayBtn').addEventListener('click',()=>{ if(sayBtnOverride) return sayBtnOverride(); if(lastSay) say(lastSay.text,lastSay.onLine); });
 $('#startBtn').addEventListener('click',()=>{
   ac(); $('#splash').remove();
   const el=document.documentElement, rf=el.requestFullscreen||el.webkitRequestFullscreen;
