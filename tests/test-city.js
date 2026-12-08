@@ -30,6 +30,10 @@ const N = +(process.argv[4] || 10);
   await page.click(".citycard");
   await page.waitForTimeout(600);
   console.log("вход из меню:", await page.evaluate(() => window.__city.alive() ? "ок" : "нет"));
+  console.log("такси по умолчанию:", await page.evaluate(() => window.__city.control));
+  // этот тест — прежний режим касания (T-992); джойстик проверяет tests/test-city-joy.js
+  await page.evaluate(() => startCityTaxi("touch"));
+  await page.waitForTimeout(300);
   await page.screenshot({ path: `${OUT}/city-0-start.png` });
 
   // экранные координаты точки карты

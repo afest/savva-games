@@ -3,8 +3,12 @@
    Такси (city-taxi.js), потом пожарная, скорая, автобус, стройка — каждый режим своим файлом.
    Берёт общие функции из index.html: say, SFX, tone, svgEl, toSvg, sparkle, runId, stage, setStep, paintState, VEH.
    Карта — клетки 60×60: дороги сеткой, между ними 8 кварталов. Машина ездит только по дорожным клеткам,
-   путь ищется по клеткам с небольшим штрафом за поворот, чтобы не петлять лесенкой. */
-const CT=60, CC=17, CR=11, CVR=[0,4,8,12,16], CHR=[0,5,10];
+   путь ищется по клеткам с небольшим штрафом за поворот, чтобы не петлять лесенкой.
+   Управление (T-999): 'touch' — ткнул в дорогу, едет сам (автобус); 'joystick' — стрелки экрана и кнопка действия
+   (такси, пожарная, стройка). Карта — параметр cityCreate({map}), по умолчанию город CITY_MAP; своя карта у режима —
+   свой объект {cols,rows,vr,hr,blocks} (стройка с песчаными дорогами — T-996). */
+const CT=60;
+let CC, CR, CVR, CHR, CBLOCKS;   // текущая карта — ставит cityUseMap()
 const cIsRoad=(c,r)=>c>=0&&r>=0&&c<CC&&r<CR&&(CVR.includes(c)||CHR.includes(r));
 const cCenter=t=>[t[0]*CT+CT/2,t[1]*CT+CT/2];
 const cSame=(a,b)=>!!a&&!!b&&a[0]===b[0]&&a[1]===b[1];
@@ -30,7 +34,22 @@ const INK='#2b2633';
 .card.citycard{grid-column:span 2}
 .citymini{width:100%;height:138px;overflow:hidden;border-radius:22px}
 .citymini svg{width:100%;height:100%;display:block}
-.next.citybtn{position:static;width:220px;height:130px;border-radius:32px;background:#fff;border:6px solid #FB8C00;padding:0;overflow:hidden;box-shadow:0 7px 0 #c56a00}`;
+.next.citybtn{position:static;width:220px;height:130px;border-radius:32px;background:#fff;border:6px solid #FB8C00;padding:0;overflow:hidden;box-shadow:0 7px 0 #c56a00}
+/* джойстик: шапки нет, 🏠 и 🔊 столбиком слева, снизу стрелки, монетки и кнопка действия (T-999) */
+#app.cityjoy #bar{position:absolute;left:0;top:0;z-index:4;width:100px;height:auto;flex-direction:column;justify-content:flex-start;gap:18px;padding:18px}
+#app.cityjoy #steps{display:none}
+#stage>svg.joymap{left:100px;top:8px;width:calc(100% - 108px);height:calc(100% - 234px)}
+.cpad{position:absolute;left:28px;bottom:16px;display:grid;grid-template-columns:100px 100px 100px;grid-template-rows:100px 100px;gap:10px;touch-action:none}
+.cpad button{width:100px;height:100px;border-radius:28px;border:none;background:#fff;box-shadow:0 7px 0 rgba(0,0,0,.15);padding:0;display:flex;align-items:center;justify-content:center;touch-action:none}
+.cpad button svg{width:62px;height:62px;display:block;pointer-events:none}
+.cpad button.down{background:#FFB74D;transform:translateY(5px);box-shadow:0 2px 0 rgba(0,0,0,.15)}
+.coinbox.joycoins{position:absolute;left:calc((348px + 100% - 190px) / 2);bottom:83px;transform:translateX(-50%)}
+.coinbox.joycoins.bump{animation:cbumpX .45s}
+@keyframes cbumpX{0%,100%{transform:translateX(-50%) scale(1)}40%{transform:translateX(-50%) scale(1.25)}}
+.cact{position:absolute;right:40px;bottom:36px;width:150px;height:150px;border-radius:50%;border:none;padding:0;font-size:78px;line-height:1;display:flex;align-items:center;justify-content:center;touch-action:none}
+.cact.off{background:#d6d2cc;box-shadow:0 7px 0 #b3aea6}
+.cact.off span{opacity:.35;filter:grayscale(1)}
+.cact.on{background:#FB8C00;box-shadow:0 7px 0 #c56a00;animation:pulseO 1s ease-in-out infinite}`;
   const s=document.createElement('style'); s.textContent=css; document.head.appendChild(s);
 })();
 const COIN_SVG=`<svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" fill="#FFC93C" stroke="${INK}" stroke-width="4"/><circle cx="22" cy="22" r="11" fill="none" stroke="#E0A000" stroke-width="4"/></svg>`;
@@ -73,8 +92,17 @@ const CITY_BLOCKS=[
     places:[{k:'playground',c:[90,66]}]},
   {b:[3,1],items:[`<rect x="20" y="26" width="140" height="110" rx="6" fill="#E53935"/><rect x="34" y="40" width="112" height="16" rx="5" fill="#C62828"/>`,cEmoji(90,92,'🚒',44),
       `<rect x="20" y="152" width="140" height="66" rx="6" fill="#CFD8DC"/><path class="nb" d="M66 156 V214 M114 156 V214" stroke="#fff" stroke-width="4"/>`],
-    places:[{k:'fire',c:[90,80]}]}
+    places:[{k:'fire',c:[90,80]}]},
+  // пятый ряд кварталов (T-999): карта во всю ширину экрана при пульте снизу
+  {b:[4,0],items:[cHouse(22,22,62,84,'#FDD835'),cHouse(96,22,62,84,'#43A047'),cHouse(22,134,62,84,'#E53935'),cHouse(96,134,62,84,'#1E88E5')],
+    places:[{k:'home',c:[53,64]},{k:'home',c:[127,64]},{k:'home',c:[53,176]},{k:'home',c:[127,176]}]},
+  {b:[4,1],items:[`<ellipse cx="90" cy="112" rx="50" ry="36" fill="#4FC3F7"/><ellipse class="nb" cx="74" cy="100" rx="15" ry="6" fill="#B3E5FC"/>`,
+      cTree(38,40,22),cTree(142,44,25),cTree(90,28,14),cTree(40,196,25),cTree(140,200,21),cTree(90,212,15),cTree(146,124,14)],
+    places:[{k:'park',c:[90,112]}]}
 ];
+const CITY_MAP={cols:21,rows:11,vr:[0,4,8,12,16,20],hr:[0,5,10],blocks:CITY_BLOCKS};
+function cityUseMap(m){ CC=m.cols; CR=m.rows; CVR=m.vr; CHR=m.hr; CBLOCKS=m.blocks; }
+cityUseMap(CITY_MAP);
 /* режимы города по машинам: заполняют файлы режимов (city-taxi.js → CITY_MODES.taxi) */
 const CITY_MODES={};
 /* кусок карты с такси — картинка для карточки «Город» в меню и кнопки в финале */
@@ -82,11 +110,12 @@ const cityMiniSvg=()=>`<svg viewBox="240 0 540 300" preserveAspectRatio="xMidYMi
 const blockOrigin=b=>[(CVR[b[0]]+1)*CT,(CHR[b[1]]+1)*CT];
 
 function cityMapMarkup(){
-  let h=`<rect width="1020" height="660" fill="#8E969F"/>`;
-  CHR.forEach(r=>h+=`<path d="M0 ${r*CT+CT/2} H1020" stroke="#fff" stroke-width="5" stroke-dasharray="30 26"/>`);
-  CVR.forEach(c=>h+=`<path d="M${c*CT+CT/2} 0 V660" stroke="#fff" stroke-width="5" stroke-dasharray="30 26"/>`);
+  const MW=CC*CT, MH=CR*CT;
+  let h=`<rect width="${MW}" height="${MH}" fill="#8E969F"/>`;
+  CHR.forEach(r=>h+=`<path d="M0 ${r*CT+CT/2} H${MW}" stroke="#fff" stroke-width="5" stroke-dasharray="30 26"/>`);
+  CVR.forEach(c=>h+=`<path d="M${c*CT+CT/2} 0 V${MH}" stroke="#fff" stroke-width="5" stroke-dasharray="30 26"/>`);
   CVR.forEach(c=>CHR.forEach(r=>h+=`<rect x="${c*CT}" y="${r*CT}" width="${CT}" height="${CT}" fill="#8E969F"/>`));
-  CITY_BLOCKS.forEach(B=>{
+  CBLOCKS.forEach(B=>{
     const [x0,y0]=blockOrigin(B.b);
     h+=`<g transform="translate(${x0} ${y0})"><rect width="180" height="240" rx="6" fill="#E9E3D3"/><rect x="8" y="8" width="164" height="224" rx="10" fill="#A5D46A"/><g class="cb">${B.items.join('')}</g></g>`;
   });
@@ -143,13 +172,31 @@ const TOPCAR={
 };
 
 /* ---------- движок ---------- */
+const JOY_ARROW={
+  up:'<svg viewBox="0 0 62 62"><path d="M31 8 L56 46 H6 Z" fill="#2b2633"/></svg>',
+  down:'<svg viewBox="0 0 62 62"><path d="M31 54 L56 16 H6 Z" fill="#2b2633"/></svg>',
+  left:'<svg viewBox="0 0 62 62"><path d="M8 31 L46 6 V56 Z" fill="#2b2633"/></svg>',
+  right:'<svg viewBox="0 0 62 62"><path d="M54 31 L16 6 V56 Z" fill="#2b2633"/></svg>'
+};
+/* голос движка: поворот на перекрёстке (только налево/направо — этому учимся) */
+const CITY_SAY={left:'Налево!',right:'Направо!'};
+function cityPhrases(add){ add(CITY_SAY.left,'[excited]'); add(CITY_SAY.right,'[excited]'); }
+
 function cityCreate(o){
-  const my=runId, vid=o.vid;
-  stage.innerHTML=`<svg id="sv" class="city" viewBox="0 0 1020 660" preserveAspectRatio="xMidYMid meet">
+  const my=runId, vid=o.vid, joy=o.control==='joystick';
+  cityUseMap(o.map||CITY_MAP);
+  const MW=CC*CT, MH=CR*CT;
+  stage.innerHTML=`<svg id="sv" class="city${joy?' joymap':''}" viewBox="0 0 ${MW} ${MH}" preserveAspectRatio="xMidYMid meet">
     <g id="cmap">${cityMapMarkup()}</g><g id="croute"></g><g id="cmarks"></g><g id="ccar"><g class="veh">${(TOPCAR[vid]||TOPCAR.generic)(vid)}</g></g>
-    <g id="crider"></g><g id="cover"></g><g id="fx"></g></svg>`;
+    <g id="crider"></g><g id="cover"></g><g id="fx"></g></svg>`+
+    (joy?`<div class="cpad">`+[['up',2,1],['left',1,2],['down',2,2],['right',3,2]].map(([k,c,r])=>
+      `<button data-d="${k}" style="grid-column:${c};grid-row:${r}" aria-label="${k}">${JOY_ARROW[k]}</button>`).join('')+`</div>
+      <div class="coinbox joycoins">${COIN_SVG}<b>0</b></div>
+      <button class="cact off" aria-label="Действие"><span></span></button>`:'');
   const svg=$('#sv'), carG=$('#ccar'), riderG=$('#crider'), routeG=$('#croute'), marksG=$('#cmarks'), over=$('#cover');
-  $('#steps').innerHTML=`<div class="coinbox">${COIN_SVG}<b>0</b></div>`;
+  const app=$('#app'); app.classList.toggle('cityjoy',joy);
+  if(joy) $('#steps').innerHTML='';
+  else $('#steps').innerHTML=`<div class="coinbox">${COIN_SVG}<b>0</b></div>`;
   // голос можно выключить и играть только со звуками машины (Pavel 08.12); выбор помнится
   let voice=localStorage.getItem('savva-city-voice')!=='off';
   const sb=$('#sayBtn'), showVoice=()=>{ sb.textContent=voice?'🔊':'🔇'; sb.setAttribute('aria-label',voice?'Выключить голос':'Включить голос'); };
@@ -158,7 +205,7 @@ function cityCreate(o){
 
   // места: дверь — дорога у ближайшего края квартала
   const places=[];
-  CITY_BLOCKS.forEach(B=>{
+  CBLOCKS.forEach(B=>{
     const [x0,y0]=blockOrigin(B.b);
     (B.places||[]).forEach(p=>{
       const [lx,ly]=p.c, d=[lx,180-lx,ly,240-ly], m=Math.min(...d), side=d.indexOf(m);
@@ -180,14 +227,15 @@ function cityCreate(o){
   }
 
   const start=o.start||[8,5];
-  const car={x:cCenter(start)[0],y:cCenter(start)[1],ang:0,v:0,node:start,path:[],target:null};
-  const C={svg,car,places,spots,marks:[],lock:false,idle:performance.now(),
+  // dir — индекс в DIRS (0 вправо, 1 влево, 2 вниз, 3 вверх) или -1; to — клетка, к середине которой едем
+  const car={x:cCenter(start)[0],y:cCenter(start)[1],ang:0,v:0,node:start,path:[],target:null,dir:-1,to:null};
+  const C={svg,car,places,spots,marks:[],lock:false,idle:performance.now(),control:joy?'joystick':'touch',
     say:lines=>{ if(voice) say(lines); }, voiceOn:()=>voice,
-    onArrive:null,onCarTap:null,onTap:null,
+    onArrive:null,onCarTap:null,onTap:null,onPark:null,onAction:null,
     alive:()=>my===runId,
     tileOf:(x,y)=>[Math.floor(x/CT),Math.floor(y/CT)],
     carTile:()=>[Math.floor(car.x/CT),Math.floor(car.y/CT)],
-    moving:()=>car.path.length>0};
+    moving:()=>joy?!!car.to:car.path.length>0};
 
   const drawCar=()=>{
     carG.setAttribute('transform',`translate(${car.x.toFixed(1)} ${car.y.toFixed(1)}) rotate(${car.ang.toFixed(1)})`);
@@ -271,17 +319,101 @@ function cityCreate(o){
     if(C.onTap) C.onTap(t);
     C.driveTo(t);
   };
-  svg.addEventListener('pointerdown',e=>{ e.preventDefault(); C.idle=performance.now(); if(C.lock) return; down={id:e.pointerId,t:null}; try{svg.setPointerCapture(e.pointerId);}catch(_){} tap(e,true); });
+  svg.addEventListener('pointerdown',e=>{ e.preventDefault(); C.idle=performance.now(); if(C.lock) return;
+    if(joy){ const p=toSvg(svg,e); if(Math.hypot(p.x-car.x,p.y-car.y)<44&&C.onCarTap) C.onCarTap(); return; }   // в джойстике карта не ведёт машину
+    down={id:e.pointerId,t:null}; try{svg.setPointerCapture(e.pointerId);}catch(_){} tap(e,true); });
   svg.addEventListener('pointermove',e=>{ if(!down||e.pointerId!==down.id||C.lock) return; C.idle=performance.now(); tap(e,false); });
   const up=e=>{ if(down&&e.pointerId===down.id) down=null; };
   svg.addEventListener('pointerup',up); svg.addEventListener('pointercancel',up);
 
+  /* ---------- джойстик: стрелки экрана и кнопка действия ----------
+     Держишь стрелку — едет от середины клетки к середине клетки. На середине: есть дорога в сторону стрелки — туда;
+     нет, но машина уже ехала — едет прямо до ближайшего перекрёстка, где можно повернуть (нажал поворот заранее —
+     ловить момент не надо). Обратная стрелка разворачивает сразу. Отпустил — встаёт на середине клетки.
+     Доехала до метки — встаёт сама и ждёт: кнопка действия прыгает, стрелки снова работают после нового нажатия. */
+  const J={held:-1,parked:false,lastTurnSay:0,lastBump:0,actMark:null};
+  C.joy=J;
+  const DKEY={right:0,left:1,down:2,up:3}, opp=d=>d^1;
+  const canGo=(t,d)=>d>=0&&cIsRoad(t[0]+DIRS[d][0],t[1]+DIRS[d][1]);
+  const markAt=t=>C.marks.find(m=>cSame(m.tile,t))||null;
+  let pad=null, act=null;
+  const press=d=>{ J.held=d; J.parked=false; C.idle=performance.now();
+    if(!car.to&&!C.lock&&!canGo(car.node,d)) bump(); };
+  const release=d=>{ if(J.held===d) J.held=-1; };
+  function bump(){ const n=performance.now(); if(n-J.lastBump<600) return; J.lastBump=n; tone(160,.12,'square',.06,120); }
+  function turnSay(d){   // «Налево!» / «Направо!» — только при настоящем повороте, не чаще раза в 4 с
+    const n=performance.now(); if(n-J.lastTurnSay<4000) return; J.lastTurnSay=n;
+    C.say(d===1?CITY_SAY.left:CITY_SAY.right);
+  }
+  if(joy){
+    pad=stage.querySelector('.cpad'); act=stage.querySelector('.cact');
+    pad.querySelectorAll('button').forEach(b=>{
+      const d=DKEY[b.dataset.d];
+      b.addEventListener('pointerdown',e=>{ e.preventDefault(); try{b.setPointerCapture(e.pointerId);}catch(_){} b.classList.add('down'); press(d); });
+      const off=()=>{ b.classList.remove('down'); release(d); };
+      b.addEventListener('pointerup',off); b.addEventListener('pointercancel',off); b.addEventListener('lostpointercapture',off);
+    });
+    act.addEventListener('pointerdown',e=>{ e.preventDefault(); C.idle=performance.now(); C.action(); });
+    // клавиатура — для проверки на компьютере: стрелки и пробел
+    const KEYS={ArrowRight:0,ArrowLeft:1,ArrowDown:2,ArrowUp:3};
+    const kd=e=>{ if(my!==runId) return off(); if(e.key in KEYS){ e.preventDefault(); if(!e.repeat) press(KEYS[e.key]); } else if(e.key===' '||e.key==='Enter'){ e.preventDefault(); C.action(); } };
+    const ku=e=>{ if(my!==runId) return off(); if(e.key in KEYS) release(KEYS[e.key]); };
+    const off=()=>{ removeEventListener('keydown',kd); removeEventListener('keyup',ku); };
+    addEventListener('keydown',kd); addEventListener('keyup',ku);
+  }
+  /* кнопка действия: иконку задаёт режим; серая, пока машина не стоит у метки */
+  C.setActionIcon=icon=>{ if(act) act.querySelector('span').textContent=icon; };
+  C.actionReady=()=>!!J.actMark;
+  C.action=()=>{
+    if(!joy||C.lock) return;
+    const m=J.actMark;
+    if(!m||!C.marks.includes(m)){ tone(300,.08,'sine',.06); return; }
+    if(C.onAction) C.onAction(m);
+  };
+  function updAct(){
+    const m=!C.lock&&!car.to&&markAt(car.node);
+    if((m||null)===J.actMark) return;
+    J.actMark=m||null;
+    act.classList.toggle('on',!!m); act.classList.toggle('off',!m);
+  }
+  // на середине клетки: куда ехать дальше (или встать)
+  function pickNext(){
+    if(J.parked||J.held<0){ car.v=0; return false; }
+    let d=-1;
+    if(canGo(car.node,J.held)) d=J.held;
+    else if(car.v>0&&car.dir>=0&&J.held!==opp(car.dir)&&canGo(car.node,car.dir)) d=car.dir;   // прямо до поворота
+    if(d<0){ if(car.v>0) bump(); car.v=0; return false; }   // тупик или край карты
+    if(car.dir>=0&&d!==car.dir&&d!==opp(car.dir)&&d<2) turnSay(d);
+    if(car.v===0) SFX.rumble(.35);
+    car.dir=d; car.to=[car.node[0]+DIRS[d][0],car.node[1]+DIRS[d][1]];
+    return true;
+  }
+  function joyMove(dt){
+    if(!car.to&&!pickNext()) return;
+    car.v=Math.min(JSPEED,Math.max(car.v,90)+600*dt);
+    let step=car.v*dt;
+    while(step>0){
+      if(J.held===opp(car.dir)){ const back=car.node; car.node=car.to; car.to=back; car.dir=opp(car.dir); }   // разворот
+      const [tx,ty]=cCenter(car.to), dx=tx-car.x, dy=ty-car.y, dist=Math.hypot(dx,dy);
+      if(dist>0.01){ const want=Math.atan2(dx,-dy)*57.2958; let diff=((want-car.ang)%360+540)%360-180; car.ang+=diff*Math.min(1,dt*14); }
+      if(dist>step){ car.x+=dx/dist*step; car.y+=dy/dist*step; return; }
+      car.x=tx; car.y=ty; step-=dist; car.node=car.to; car.to=null;
+      const m=markAt(car.node);
+      if(m){ J.parked=true; car.v=0; if(C.onPark) C.onPark(m); return; }   // у цели встаёт сама
+      if(!pickNext()) return;
+    }
+  }
+
   /* кадр: едем по точкам пути, мягко поворачиваем, проверяем, не доехали ли до метки */
-  const SPEED=260; let last=performance.now();
+  const SPEED=260, JSPEED=220; let last=performance.now();
   function frame(now){
-    if(my!==runId) return;
+    if(my!==runId){ if(!document.querySelector('#sv.joymap')) app.classList.remove('cityjoy'); return; }
     const dt=Math.min(.05,(now-last)/1000); last=now;
-    if(car.path.length&&!C.lock){
+    if(joy){
+      if(!C.lock){ joyMove(dt); drawCar(); }
+      updAct();
+    }
+    else if(car.path.length&&!C.lock){
       let rem=Math.hypot(car.path[0][0]-car.x,car.path[0][1]-car.y);
       for(let i=1;i<car.path.length;i++) rem+=Math.hypot(car.path[i][0]-car.path[i-1][0],car.path[i][1]-car.path[i-1][1]);
       car.v=Math.min(SPEED,car.v+700*dt,70+rem*3.4);
